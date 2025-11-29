@@ -1,5 +1,6 @@
+# 1. Overwrite the script with the fixed Ubuntu 24.04 version
+cat << 'EOF' > install_linux_deps.sh
 #!/bin/bash
-
 echo "Updating package lists..."
 sudo apt-get update
 
@@ -45,7 +46,10 @@ sudo apt-get install -y \
     xdg-utils
 
 echo "Dependencies installed!"
-
-# Automatically restart the bot to apply changes
 echo "Restarting whatsapp-auto-sender..."
 pm2 restart whatsapp-auto-sender
+EOF
+
+# 2. Make executable and run
+chmod +x install_linux_deps.sh
+./install_linux_deps.sh
