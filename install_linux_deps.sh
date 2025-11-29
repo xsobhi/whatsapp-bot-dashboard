@@ -3,30 +3,29 @@
 echo "Updating package lists..."
 sudo apt-get update
 
-echo "Installing libraries required for Puppeteer/Chromium..."
-# This installs all the specific libraries (like libnss3) that the browser needs
+echo "Installing libraries required for Puppeteer/Chromium (Ubuntu 24.04 Compatible)..."
+
+# Installs the correct versions for modern Ubuntu (t64 suffixes)
 sudo apt-get install -y \
     ca-certificates \
     fonts-liberation \
-    libappindicator3-1 \
-    libasound2 \
-    libatk-bridge2.0-0 \
-    libatk1.0-0 \
+    libasound2t64 \
+    libatk-bridge2.0-0t64 \
+    libatk1.0-0t64 \
     libc6 \
     libcairo2 \
-    libcups2 \
+    libcups2t64 \
     libdbus-1-3 \
     libexpat1 \
     libfontconfig1 \
     libgbm1 \
-    libgcc1 \
-    libgconf-2-4 \
-    libglib2.0-0 \
-    libgtk-3-0 \
+    libgcc-s1 \
+    libglib2.0-0t64 \
+    libgtk-3-0t64 \
     libnspr4 \
     libnss3 \
-    libpango-1.0-0 \
-    libpangocairo-1.0-0 \
+    libpango-1.0-0t64 \
+    libpangocairo-1.0-0t64 \
     libstdc++6 \
     libx11-6 \
     libx11-xcb1 \
