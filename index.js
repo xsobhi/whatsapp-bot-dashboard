@@ -89,22 +89,29 @@ function setupCronJob() {
   console.log(
     `Scheduling message to ${groups.length} groups (from groups.txt)...`
   );
-  console.log(`Schedule: "${CRON_SCHEDULE}"`);
+  console.log(`Schedule: "${CRON_SCHEDULE}" (Timezone: Asia/Jerusalem)`);
 
-  cron.schedule(CRON_SCHEDULE, async () => {
-    console.log("Cron triggered. Reading files and starting broadcast...");
+  cron.schedule(
+    CRON_SCHEDULE,
+    async () => {
+      console.log("Cron triggered. Reading files and starting broadcast...");
 
-    // Read files FRESH every time the cron runs
-    // This allows you to update the message/groups without restarting the bot
-    const currentGroups = getGroupsFromFile();
-    const currentMessage = getMessageFromFile();
+      // Read files FRESH every time the cron runs
+      // This allows you to update the message/groups without restarting the bot
+      const currentGroups = getGroupsFromFile();
+      const currentMessage = getMessageFromFile();
 
-    if (currentGroups.length > 0 && currentMessage) {
-      await broadcastToGroups(currentGroups, currentMessage);
-    } else {
-      console.error("Skipping broadcast: Missing groups or message content.");
+      if (currentGroups.length > 0 && currentMessage) {
+        await broadcastToGroups(currentGroups, currentMessage);
+      } else {
+        console.error("Skipping broadcast: Missing groups or message content.");
+      }
+    },
+    {
+      scheduled: true,
+      timezone: "Asia/Jerusalem",
     }
-  });
+  );
 }
 
 // Refactored to handle multiple groups efficiently
