@@ -20,6 +20,7 @@ sudo apt-get install -y \
     libfontconfig1 \
     libgbm1 \
     libgcc1 \
+    libgconf-2-4 \
     libglib2.0-0 \
     libgtk-3-0 \
     libnspr4 \
@@ -45,3 +46,7 @@ sudo apt-get install -y \
     xdg-utils
 
 echo "Dependencies installed!"
+
+# Automatically restart the bot to apply changes
+echo "Restarting whatsapp-auto-sender..."
+pm2 restart whatsapp-auto-sender
