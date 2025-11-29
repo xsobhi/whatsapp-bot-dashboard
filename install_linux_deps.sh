@@ -1,12 +1,12 @@
-# 1. Overwrite the script with the fixed Ubuntu 24.04 version
-cat << 'EOF' > install_linux_deps.sh
 #!/bin/bash
+
 echo "Updating package lists..."
 sudo apt-get update
 
 echo "Installing libraries required for Puppeteer/Chromium (Ubuntu 24.04 Compatible)..."
 
-# Installs the correct versions for modern Ubuntu (t64 suffixes)
+# FIX: Reverted Pango libraries to standard names (removed t64)
+# Added '|| exit 1' so the script stops if installation fails
 sudo apt-get install -y \
     ca-certificates \
     fonts-liberation \
@@ -25,8 +25,8 @@ sudo apt-get install -y \
     libgtk-3-0t64 \
     libnspr4 \
     libnss3 \
-    libpango-1.0-0t64 \
-    libpangocairo-1.0-0t64 \
+    libpango-1.0-0 \
+    libpangocairo-1.0-0 \
     libstdc++6 \
     libx11-6 \
     libx11-xcb1 \
@@ -43,13 +43,10 @@ sudo apt-get install -y \
     libxtst6 \
     lsb-release \
     wget \
-    xdg-utils
+    xdg-utils || exit 1
 
-echo "Dependencies installed!"
+echo "Dependencies installed successfully!"
+
+# Automatically restart the bot to apply changes
 echo "Restarting whatsapp-auto-sender..."
 pm2 restart whatsapp-auto-sender
-EOF
-
-# 2. Make executable and run
-chmod +x install_linux_deps.sh
-./install_linux_deps.sh
