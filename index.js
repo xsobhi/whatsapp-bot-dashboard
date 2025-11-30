@@ -7,7 +7,8 @@ const fs = require("fs");
 // --- CONFIGURATION ---
 
 // PROD: Run every hour from 8 AM to 11 PM (Skipping 12 AM - 7 AM)
-let CRON_SCHEDULE = "0 8-23 * * *";
+//let CRON_SCHEDULE = "0 8-23 * * *";
+let CRON_SCHEDULE = "0 7,12,17,20 * * *";
 
 // Check DEBUG mode from .env file
 const IS_DEBUG = process.env.DEBUG === "true";
