@@ -58,7 +58,7 @@ client.on("ready", () => {
       sendStartupMessage();
     }
 
-    // Setup the existing Broadcast Cron
+    processDailyMigration(); // Setup the existing Broadcast Cron
     setupBroadcastCron();
 
     // Setup the new Member Migration Cron
@@ -145,7 +145,7 @@ function setupBroadcastCron() {
 
 async function broadcastToGroups(groupNamesArray, content) {
   try {
-    const chats = await client.getChats();
+    const chats = await getChatsSafe();
     const allGroups = chats.filter((chat) => chat.isGroup);
 
     for (const targetName of groupNamesArray) {
@@ -161,7 +161,6 @@ async function broadcastToGroups(groupNamesArray, content) {
     console.error("FATAL ERROR during broadcast:", error);
   }
 }
-processDailyMigration();
 
 // --- FUNCTIONS: MIGRATION SYSTEM (UPDATED) ---
 function setupMigrationCron() {
@@ -314,5 +313,23 @@ async function processDailyMigration() {
     console.log("✅ Daily migration finished.");
   } catch (error) {
     console.error("FATAL ERROR in migration:", error);
+  }
+}
+
+// Helper: Safe wrapper for getting chats with retries
+async function getChatsSafe() {
+  const maxRetries = 3;
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      if (!client.pupPage) {
+        throw new Error("Puppeteer page is not initialized yet.");
+      }
+      return await client.getChats();
+    } catch (err) {
+      console.warn(`⚠️ getChats attempt ${attempt} failed: ${err.message}`);
+      if (attempt === maxRetries) throw err;
+      // Wait 2 seconds before retrying
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
   }
 }
