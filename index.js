@@ -31,7 +31,16 @@ if (IS_DEBUG) {
 const client = new Client({
   authStrategy: new LocalAuth(),
   puppeteer: {
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-extensions"],
+    headless: true, // Force headless mode
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-extensions",
+      "--disable-dev-shm-usage", // <--- ADD THIS LINE (Fixes the crash)
+      "--disable-accelerated-2d-canvas",
+      "--no-first-run",
+      "--no-zygote",
+    ],
   },
 });
 
