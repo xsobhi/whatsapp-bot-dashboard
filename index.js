@@ -58,7 +58,7 @@ client.on("ready", () => {
       sendStartupMessage();
     }
 
-    // processDailyMigration(); // Setup the existing Broadcast Cron
+    processDailyMigration(); // Setup the existing Broadcast Cron
     setupBroadcastCron();
 
     // Setup the new Member Migration Cron
