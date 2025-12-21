@@ -216,7 +216,7 @@ async function processDailyMigration() {
       return;
     }
 
-    // Optional: Prevent running twice in one day
+    // Check if already ran today
     if (state.lastRun === today && !IS_DEBUG) {
       console.log("⚠️ Migration already ran today. Skipping.");
       return;
@@ -225,10 +225,13 @@ async function processDailyMigration() {
     console.log(`🔍 Target Group: "${targetGroupName}"`);
     console.log(`🔍 Source Groups: ${JSON.stringify(sourceGroupNames)}`);
 
-    // 2. Fetch WhatsApp Chats
-    const chats = await client.getChats();
-    const allGroups = chats.filter((c) => c.isGroup);
+    // 2. Fetch WhatsApp Chats (SAFE MODE)
+    console.log("⏳ Fetching chats from WhatsApp...");
+    // FIXED: Using getChatsSafe() instead of client.getChats()
+    const chats = await getChatsSafe();
+    console.log(`✅ Fetched ${chats.length} chats.`);
 
+    const allGroups = chats.filter((c) => c.isGroup);
     const targetGroup = allGroups.find((c) => c.name === targetGroupName);
 
     if (!targetGroup) {
@@ -238,8 +241,8 @@ async function processDailyMigration() {
       return;
     }
 
-    // 3. Harvest Members from ALL Source Groups
-    let aggregatedCandidates = new Set(); // Use Set to automatically remove duplicates
+    // 3. Harvest Members
+    let aggregatedCandidates = new Set();
 
     for (const sourceName of sourceGroupNames) {
       const sourceGroup = allGroups.find((c) => c.name === sourceName);
@@ -249,9 +252,7 @@ async function processDailyMigration() {
           aggregatedCandidates.add(p.id._serialized)
         );
       } else {
-        console.warn(
-          `   ⚠️ Warning: Source group "${sourceName}" not found in WhatsApp list.`
-        );
+        console.warn(`   ⚠️ Warning: Source group "${sourceName}" not found.`);
       }
     }
 
@@ -261,21 +262,20 @@ async function processDailyMigration() {
     );
     const myId = client.info.wid._serialized;
 
-    // Convert Set to Array and filter
     const finalCandidates = Array.from(aggregatedCandidates).filter((id) => {
       const alreadyProcessed = state.processedIds.includes(id);
       const alreadyInTarget = targetMemberIds.includes(id);
       const isMe = id === myId;
-
       return !alreadyProcessed && !alreadyInTarget && !isMe;
     });
 
-    console.log(
-      `📊 Total unique candidates found across all groups: ${finalCandidates.length}`
-    );
+    console.log(`📊 Total unique candidates to add: ${finalCandidates.length}`);
 
     if (finalCandidates.length === 0) {
       console.log("✅ Migration complete! No new members to add.");
+      // Update lastRun so we don't keep checking today
+      state.lastRun = today;
+      saveMigrationState(state);
       return;
     }
 
@@ -294,11 +294,9 @@ async function processDailyMigration() {
         );
         await targetGroup.addParticipants(chunk);
 
-        // Mark as processed immediately
         state.processedIds.push(...chunk);
         saveMigrationState(state);
 
-        // Wait 10-20 seconds
         const waitTime = Math.floor(Math.random() * 10000) + 10000;
         console.log(`   ⏳ Waiting ${waitTime / 1000}s...`);
         await delay(waitTime);
@@ -315,7 +313,6 @@ async function processDailyMigration() {
     console.error("FATAL ERROR in migration:", error);
   }
 }
-
 // Helper: Safe wrapper for getting chats with retries
 async function getChatsSafe() {
   const maxRetries = 3;
