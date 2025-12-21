@@ -8,15 +8,17 @@ const fs = require("fs");
 
 // 1. BROADCAST CONFIG
 // PROD: Run specific hours
-let BROADCAST_SCHEDULE = "0 7,12,17,20 * * *";
+let BROADCAST_SCHEDULE = "0 7,17 * * *";
 
 // 2. MIGRATION CONFIG (Moving members)
 // Run once every day at 10:00 AM
-const MIGRATION_SCHEDULE = "0 10 * * *";
-const SOURCE_GROUP_NAME = "Old Group Name"; // <--- CHANGE THIS
-const TARGET_GROUP_NAME = "New Group Name"; // <--- CHANGE THIS
+const MIGRATION_SCHEDULE = "0 03 * * *";
 const MEMBERS_TO_ADD_DAILY = 100;
 const MIGRATION_STATE_FILE = "migration_state.json";
+
+// Files for dynamic group names
+const SOURCE_GROUPS_FILE = "source_groups.txt";
+const TARGET_GROUP_FILE = "target_group.txt";
 
 // Check DEBUG mode from .env file
 const IS_DEBUG = process.env.DEBUG === "true";
@@ -62,16 +64,34 @@ client.initialize().catch((err) => console.error("Init Error:", err));
 
 // --- FUNCTIONS: FILE HANDLING ---
 
-function getGroupsFromFile() {
+// Helper to read a list of lines (for broadcast groups & source migration groups)
+function getListFromFile(filename) {
   try {
-    const data = fs.readFileSync("groups.txt", "utf8");
+    if (!fs.existsSync(filename)) return [];
+    const data = fs.readFileSync(filename, "utf8");
     return data
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
   } catch (error) {
-    console.error("Error reading groups.txt:", error.message);
+    console.error(`Error reading ${filename}:`, error.message);
     return [];
+  }
+}
+
+// Helper to read a single line (for target migration group)
+function getSingleLineFromFile(filename) {
+  try {
+    if (!fs.existsSync(filename)) return null;
+    const data = fs.readFileSync(filename, "utf8");
+    const lines = data
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    return lines.length > 0 ? lines[0] : null;
+  } catch (error) {
+    console.error(`Error reading ${filename}:`, error.message);
+    return null;
   }
 }
 
@@ -88,21 +108,20 @@ function getMessageFromFile() {
 
 async function sendStartupMessage() {
   console.log("Attempting to send startup notification...");
-  const groups = getGroupsFromFile();
+  const groups = getListFromFile("groups.txt");
   if (groups.length > 0 && IS_DEBUG) {
     await broadcastToGroups(groups, "🤖 Bot is now Online and Ready!");
   }
 }
 
 function setupBroadcastCron() {
-  const groups = getGroupsFromFile();
   console.log(`📅 Broadcast Schedule: "${BROADCAST_SCHEDULE}"`);
 
   cron.schedule(
     BROADCAST_SCHEDULE,
     async () => {
       console.log("📢 Broadcast Cron triggered...");
-      const currentGroups = getGroupsFromFile();
+      const currentGroups = getListFromFile("groups.txt");
       const currentMessage = getMessageFromFile();
 
       if (currentGroups.length > 0 && currentMessage) {
@@ -134,7 +153,7 @@ async function broadcastToGroups(groupNamesArray, content) {
   }
 }
 
-// --- FUNCTIONS: MIGRATION SYSTEM (NEW) ---
+// --- FUNCTIONS: MIGRATION SYSTEM (UPDATED) ---
 
 function setupMigrationCron() {
   console.log(
@@ -173,65 +192,90 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function processDailyMigration() {
   try {
-    // 1. Load State
+    // 1. Load Files & State
     let state = getMigrationState();
     const today = new Date().toISOString().split("T")[0]; // "YYYY-MM-DD"
 
-    // Optional: Prevent running twice in one day (Safety Check)
-    // Comment out this if-block if you want to force run it for testing
+    const sourceGroupNames = getListFromFile(SOURCE_GROUPS_FILE);
+    const targetGroupName = getSingleLineFromFile(TARGET_GROUP_FILE);
+
+    if (sourceGroupNames.length === 0) {
+      console.error(`❌ No source groups found in ${SOURCE_GROUPS_FILE}`);
+      return;
+    }
+    if (!targetGroupName) {
+      console.error(`❌ No target group found in ${TARGET_GROUP_FILE}`);
+      return;
+    }
+
+    // Optional: Prevent running twice in one day
     if (state.lastRun === today && !IS_DEBUG) {
       console.log("⚠️ Migration already ran today. Skipping.");
       return;
     }
 
-    console.log(
-      `🔍 Fetching groups: "${SOURCE_GROUP_NAME}" -> "${TARGET_GROUP_NAME}"`
-    );
-    const chats = await client.getChats();
-    const sourceGroup = chats.find(
-      (c) => c.isGroup && c.name === SOURCE_GROUP_NAME
-    );
-    const targetGroup = chats.find(
-      (c) => c.isGroup && c.name === TARGET_GROUP_NAME
-    );
+    console.log(`🔍 Target Group: "${targetGroupName}"`);
+    console.log(`🔍 Source Groups: ${JSON.stringify(sourceGroupNames)}`);
 
-    if (!sourceGroup || !targetGroup) {
-      console.error("❌ Could not find Source or Target group. Check names.");
+    // 2. Fetch WhatsApp Chats
+    const chats = await client.getChats();
+    const allGroups = chats.filter((c) => c.isGroup);
+
+    const targetGroup = allGroups.find((c) => c.name === targetGroupName);
+
+    if (!targetGroup) {
+      console.error(
+        `❌ Could not find Target Group in WhatsApp: "${targetGroupName}"`
+      );
       return;
     }
 
-    // 2. Identify Candidates
-    // Get all participant IDs from source
-    const allSourceMembers = sourceGroup.participants.map(
-      (p) => p.id._serialized
-    );
+    // 3. Harvest Members from ALL Source Groups
+    let aggregatedCandidates = new Set(); // Use Set to automatically remove duplicates
 
-    // Filter out:
-    // a) People we already processed (from state file)
-    // b) People already in the target group (to avoid errors)
+    for (const sourceName of sourceGroupNames) {
+      const sourceGroup = allGroups.find((c) => c.name === sourceName);
+      if (sourceGroup) {
+        console.log(`   -> Harvesting members from "${sourceName}"...`);
+        sourceGroup.participants.forEach((p) =>
+          aggregatedCandidates.add(p.id._serialized)
+        );
+      } else {
+        console.warn(
+          `   ⚠️ Warning: Source group "${sourceName}" not found in WhatsApp list.`
+        );
+      }
+    }
+
+    // 4. Filter Candidates
     const targetMemberIds = targetGroup.participants.map(
       (p) => p.id._serialized
     );
+    const myId = client.info.wid._serialized;
 
-    const candidates = allSourceMembers.filter((id) => {
+    // Convert Set to Array and filter
+    const finalCandidates = Array.from(aggregatedCandidates).filter((id) => {
       const alreadyProcessed = state.processedIds.includes(id);
       const alreadyInTarget = targetMemberIds.includes(id);
-      const isMe = id === client.info.wid._serialized; // Don't add yourself
+      const isMe = id === myId;
+
       return !alreadyProcessed && !alreadyInTarget && !isMe;
     });
 
-    console.log(`📊 Found ${candidates.length} potential members to move.`);
+    console.log(
+      `📊 Total unique candidates found across all groups: ${finalCandidates.length}`
+    );
 
-    if (candidates.length === 0) {
+    if (finalCandidates.length === 0) {
       console.log("✅ Migration complete! No new members to add.");
       return;
     }
 
-    // 3. Slice the daily limit (e.g., 100)
-    const batchToAdd = candidates.slice(0, MEMBERS_TO_ADD_DAILY);
+    // 5. Slice the daily limit
+    const batchToAdd = finalCandidates.slice(0, MEMBERS_TO_ADD_DAILY);
     console.log(`🚀 Adding ${batchToAdd.length} members today...`);
 
-    // 4. Add in small chunks (Safety: Batch of 10 with delays)
+    // 6. Add in small chunks
     const chunkSize = 10;
     for (let i = 0; i < batchToAdd.length; i += chunkSize) {
       const chunk = batchToAdd.slice(i, i + chunkSize);
@@ -242,21 +286,20 @@ async function processDailyMigration() {
         );
         await targetGroup.addParticipants(chunk);
 
-        // Mark these as processed immediately so we don't retry if script crashes
+        // Mark as processed immediately
         state.processedIds.push(...chunk);
         saveMigrationState(state);
 
-        // Wait 10-20 seconds between chunks to avoid spam detection
+        // Wait 10-20 seconds
         const waitTime = Math.floor(Math.random() * 10000) + 10000;
         console.log(`   ⏳ Waiting ${waitTime / 1000}s...`);
         await delay(waitTime);
       } catch (err) {
         console.error(`   ❌ Error adding batch:`, err.message);
-        // Continue to next batch even if one fails
       }
     }
 
-    // 5. Final Save
+    // 7. Final Save
     state.lastRun = today;
     saveMigrationState(state);
     console.log("✅ Daily migration finished.");
