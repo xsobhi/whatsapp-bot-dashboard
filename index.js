@@ -152,9 +152,9 @@ async function broadcastToGroups(groupNamesArray, content) {
     console.error("FATAL ERROR during broadcast:", error);
   }
 }
+processDailyMigration();
 
 // --- FUNCTIONS: MIGRATION SYSTEM (UPDATED) ---
-
 function setupMigrationCron() {
   console.log(
     `📅 Migration Schedule: "${MIGRATION_SCHEDULE}" (Target: ${MEMBERS_TO_ADD_DAILY} members/day)`
