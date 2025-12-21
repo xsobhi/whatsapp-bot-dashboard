@@ -284,7 +284,7 @@ async function processDailyMigration() {
     console.log(`🚀 Adding ${batchToAdd.length} members today...`);
 
     // 6. Add in small chunks
-    const chunkSize = 10;
+    const chunkSize = 2;
     for (let i = 0; i < batchToAdd.length; i += chunkSize) {
       const chunk = batchToAdd.slice(i, i + chunkSize);
 
@@ -297,7 +297,7 @@ async function processDailyMigration() {
         state.processedIds.push(...chunk);
         saveMigrationState(state);
 
-        const waitTime = Math.floor(Math.random() * 10000) + 10000;
+        const waitTime = Math.floor(Math.random() * 10000) + 30000;
         console.log(`   ⏳ Waiting ${waitTime / 1000}s...`);
         await delay(waitTime);
       } catch (err) {
