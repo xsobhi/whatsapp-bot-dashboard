@@ -8,13 +8,33 @@ const fs = require("fs");
 
 // 1. BROADCAST CONFIG
 // PROD: Run specific hours
-let BROADCAST_SCHEDULE = "0 7,17 * * *";
+// 1. BROADCAST CONFIG
+const SPECIAL_GROUP_NAME = "سوق خان يونس التجاري";
 
-// 2. MIGRATION CONFIG (Moving members)
-// Run once every day at 10:00 AM
-const MIGRATION_SCHEDULE = "0 03 * * *";
-const MEMBERS_TO_ADD_DAILY = 100;
+// Special Group: 9:30 AM, 5:30 PM
+const SPECIAL_BROADCAST_TIMES = ["30 9 * * *", "30 17 * * *"];
+
+// Other Groups: 7, 9:30, 12, 2:30, 5, 7:30
+const GENERAL_BROADCAST_TIMES = [
+  "0 7 * * *",
+  "30 9 * * *",
+  "0 12 * * *",
+  "30 14 * * *",
+  "0 17 * * *",
+  "30 19 * * *"
+];
+
+// 2. MIGRATION CONFIG
+// Run every 6 hours to check for slots
+const MIGRATION_SCHEDULE = "0 */6 * * *"; 
 const MIGRATION_STATE_FILE = "migration_state.json";
+
+// Migration Limits
+const MAX_DAILY_ADDITIONS = 25; // Max 20-25
+const BATCH_MIN = 5;
+const BATCH_MAX = 10;
+const DELAY_MIN_MS = 60000; // 1 minute
+const DELAY_MAX_MS = 120000; // 2 minutes
 
 // Files for dynamic group names
 const SOURCE_GROUPS_FILE = "source_groups.txt";
@@ -24,8 +44,9 @@ const TARGET_GROUP_FILE = "target_group.txt";
 const IS_DEBUG = process.env.DEBUG === "true";
 
 if (IS_DEBUG) {
-  console.log("--- DEBUG MODE ACTIVE: Fast Schedules ---");
-  BROADCAST_SCHEDULE = "*/30 * * * * *"; // Every 30 seconds
+  console.log("--- DEBUG MODE ACTIVE ---");
+  // In debug, you might want to override these, but for now we keep strict schedules
+  // or you can add test schedules here.
 }
 
 const client = new Client({
@@ -124,23 +145,51 @@ async function sendStartupMessage() {
 }
 
 function setupBroadcastCron() {
-  console.log(`📅 Broadcast Schedule: "${BROADCAST_SCHEDULE}"`);
+  console.log("📅 Setting up Broadcast Schedules...");
 
-  cron.schedule(
-    BROADCAST_SCHEDULE,
-    async () => {
-      console.log("📢 Broadcast Cron triggered...");
-      const currentGroups = getListFromFile("groups.txt");
-      const currentMessage = getMessageFromFile();
+  // Helper to split groups
+  const getGroups = () => {
+    const all = getListFromFile("groups.txt");
+    const special = all.filter((g) => g === SPECIAL_GROUP_NAME);
+    const others = all.filter((g) => g !== SPECIAL_GROUP_NAME);
+    return { special, others };
+  };
 
-      if (currentGroups.length > 0 && currentMessage) {
-        await broadcastToGroups(currentGroups, currentMessage);
-      } else {
-        console.error("Skipping broadcast: Missing groups or message content.");
-      }
-    },
-    { scheduled: true, timezone: "Asia/Jerusalem" }
-  );
+  // 1. Special Group Schedule
+  SPECIAL_BROADCAST_TIMES.forEach((time) => {
+    cron.schedule(
+      time,
+      async () => {
+        console.log(`📢 Special Broadcast Trigger (${time})...`);
+        const { special } = getGroups();
+        const msg = getMessageFromFile();
+        if (special.length > 0 && msg) {
+          await broadcastToGroups(special, msg);
+        } else {
+            console.log("Skipping special broadcast (no group or message).");
+        }
+      },
+      { scheduled: true, timezone: "Asia/Jerusalem" }
+    );
+  });
+
+  // 2. General Groups Schedule
+  GENERAL_BROADCAST_TIMES.forEach((time) => {
+    cron.schedule(
+      time,
+      async () => {
+        console.log(`📢 General Broadcast Trigger (${time})...`);
+        const { others } = getGroups();
+        const msg = getMessageFromFile();
+        if (others.length > 0 && msg) {
+          await broadcastToGroups(others, msg);
+        } else {
+            console.log("Skipping general broadcast (no groups or message).");
+        }
+      },
+      { scheduled: true, timezone: "Asia/Jerusalem" }
+    );
+  });
 }
 
 async function broadcastToGroups(groupNamesArray, content) {
@@ -165,7 +214,7 @@ async function broadcastToGroups(groupNamesArray, content) {
 // --- FUNCTIONS: MIGRATION SYSTEM (UPDATED) ---
 function setupMigrationCron() {
   console.log(
-    `📅 Migration Schedule: "${MIGRATION_SCHEDULE}" (Target: ${MEMBERS_TO_ADD_DAILY} members/day)`
+    `📅 Migration Schedule: "${MIGRATION_SCHEDULE}" (Checking 4 times/day)`
   );
 
   cron.schedule(
@@ -182,9 +231,11 @@ function setupMigrationCron() {
 function getMigrationState() {
   try {
     if (!fs.existsSync(MIGRATION_STATE_FILE)) {
-      return { processedIds: [], lastRun: null };
+      return { processedIds: [], lastRun: null, dailyCount: 0 };
     }
-    return JSON.parse(fs.readFileSync(MIGRATION_STATE_FILE, "utf8"));
+    const data = JSON.parse(fs.readFileSync(MIGRATION_STATE_FILE, "utf8"));
+    if (!data.dailyCount) data.dailyCount = 0; // Backwards compatibility
+    return data;
   } catch (err) {
     console.error("Error reading migration state:", err);
     return { processedIds: [], lastRun: null };
@@ -204,6 +255,18 @@ async function processDailyMigration() {
     let state = getMigrationState();
     const today = new Date().toISOString().split("T")[0]; // "YYYY-MM-DD"
 
+    // Reset daily count if it's a new day
+    if (state.lastRun !== today) {
+        state.dailyCount = 0;
+        state.lastRun = today;
+        saveMigrationState(state);
+    }
+
+    if (state.dailyCount >= MAX_DAILY_ADDITIONS) {
+        console.log(`⚠️ Daily limit reached (${state.dailyCount}/${MAX_DAILY_ADDITIONS}). Skipping.`);
+        return;
+    }
+
     const sourceGroupNames = getListFromFile(SOURCE_GROUPS_FILE);
     const targetGroupName = getSingleLineFromFile(TARGET_GROUP_FILE);
 
@@ -216,50 +279,34 @@ async function processDailyMigration() {
       return;
     }
 
-    // Check if already ran today
-    if (state.lastRun === today && !IS_DEBUG) {
-      console.log("⚠️ Migration already ran today. Skipping.");
-      return;
-    }
-
-    console.log(`🔍 Target Group: "${targetGroupName}"`);
-    console.log(`🔍 Source Groups: ${JSON.stringify(sourceGroupNames)}`);
-
     // 2. Fetch WhatsApp Chats (SAFE MODE)
-    console.log("⏳ Fetching chats from WhatsApp...");
     // FIXED: Using getChatsSafe() instead of client.getChats()
     const chats = await getChatsSafe();
-    console.log(`✅ Fetched ${chats.length} chats.`);
-
+    
+    // Find Target Group
     const allGroups = chats.filter((c) => c.isGroup);
     const targetGroup = allGroups.find((c) => c.name === targetGroupName);
 
     if (!targetGroup) {
       console.error(
-        `❌ Could not find Target Group in WhatsApp: "${targetGroupName}"`
+        `❌ Could not find Target Group: "${targetGroupName}"`
       );
       return;
     }
 
     // 3. Harvest Members
     let aggregatedCandidates = new Set();
-
     for (const sourceName of sourceGroupNames) {
       const sourceGroup = allGroups.find((c) => c.name === sourceName);
       if (sourceGroup) {
-        console.log(`   -> Harvesting members from "${sourceName}"...`);
         sourceGroup.participants.forEach((p) =>
           aggregatedCandidates.add(p.id._serialized)
         );
-      } else {
-        console.warn(`   ⚠️ Warning: Source group "${sourceName}" not found.`);
       }
     }
 
     // 4. Filter Candidates
-    const targetMemberIds = targetGroup.participants.map(
-      (p) => p.id._serialized
-    );
+    const targetMemberIds = targetGroup.participants.map((p) => p.id._serialized);
     const myId = client.info.wid._serialized;
 
     const finalCandidates = Array.from(aggregatedCandidates).filter((id) => {
@@ -269,46 +316,58 @@ async function processDailyMigration() {
       return !alreadyProcessed && !alreadyInTarget && !isMe;
     });
 
-    console.log(`📊 Total unique candidates to add: ${finalCandidates.length}`);
+    console.log(`📊 Total candidates available: ${finalCandidates.length}`);
 
     if (finalCandidates.length === 0) {
-      console.log("✅ Migration complete! No new members to add.");
-      // Update lastRun so we don't keep checking today
-      state.lastRun = today;
-      saveMigrationState(state);
+      console.log("✅ No new members to add.");
       return;
     }
 
-    // 5. Slice the daily limit
-    const batchToAdd = finalCandidates.slice(0, MEMBERS_TO_ADD_DAILY);
-    console.log(`🚀 Adding ${batchToAdd.length} members today...`);
-
-    // 6. Add in small chunks
-    const chunkSize = 2;
-    for (let i = 0; i < batchToAdd.length; i += chunkSize) {
-      const chunk = batchToAdd.slice(i, i + chunkSize);
-
-      try {
-        console.log(
-          `   -> Adding batch ${i / chunkSize + 1} (${chunk.length} users)...`
-        );
-        await targetGroup.addParticipants(chunk);
-
-        state.processedIds.push(...chunk);
-        saveMigrationState(state);
-
-        const waitTime = Math.floor(Math.random() * 10000) + 30000;
-        console.log(`   ⏳ Waiting ${waitTime / 1000}s...`);
-        await delay(waitTime);
-      } catch (err) {
-        console.error(`   ❌ Error adding batch:`, err.message);
-      }
+    // 5. Determine Batch Size
+    // Aim for 5-10, but don't exceed daily limit
+    const remainingSlots = MAX_DAILY_ADDITIONS - state.dailyCount;
+    // Calculate random batch size between BATCH_MIN (5) and BATCH_MAX (10)
+    let batchSize = Math.floor(Math.random() * (BATCH_MAX - BATCH_MIN + 1)) + BATCH_MIN;
+    
+    // Cap batch size by remaining slots
+    if (batchSize > remainingSlots) {
+        batchSize = remainingSlots;
     }
 
-    // 7. Final Save
-    state.lastRun = today;
-    saveMigrationState(state);
-    console.log("✅ Daily migration finished.");
+    if (batchSize <= 0) {
+        console.log("⚠️ No daily quota left (checked late).");
+        return;
+    }
+
+    const batchToAdd = finalCandidates.slice(0, batchSize);
+    console.log(`🚀 Starting batch add of ${batchToAdd.length} members (Daily count: ${state.dailyCount}/${MAX_DAILY_ADDITIONS})...`);
+
+    // 6. Add Members individually with delays
+    for (const participantId of batchToAdd) {
+        try {
+            console.log(`   -> Adding member: ${participantId}`);
+            
+            // Add single participant
+            await targetGroup.addParticipants([participantId]);
+            
+            // Update state
+            state.processedIds.push(participantId);
+            state.dailyCount = (state.dailyCount || 0) + 1;
+            saveMigrationState(state);
+
+            // Wait 1-2 minutes
+            const waitTime = Math.floor(Math.random() * (DELAY_MAX_MS - DELAY_MIN_MS + 1)) + DELAY_MIN_MS;
+            console.log(`   ⏳ Waiting ${Math.round(waitTime / 1000)} seconds...`);
+            await delay(waitTime);
+
+        } catch (err) {
+            console.error(`   ❌ Error adding ${participantId}:`, err.message);
+            // Optionally wait a bit on error too to be safe
+            await delay(10000); 
+        }
+    }
+
+    console.log("✅ Batch completed.");
   } catch (error) {
     console.error("FATAL ERROR in migration:", error);
   }
