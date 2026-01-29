@@ -18,19 +18,12 @@ const ENABLE_BROADCASTS = true;       // "sending in groups"
 // 1. BROADCAST CONFIG
 // PROD: Run specific hours
 // 1. BROADCAST CONFIG
-const SPECIAL_GROUP_NAME = "سوق خان يونس التجاري";
-
-// Special Group: 9:30 AM, 5:30 PM
-const SPECIAL_BROADCAST_TIMES = ["30 9 * * *", "30 17 * * *"];
-
-// Other Groups: 7, 9:30, 12, 2:30, 5, 7:30
-const GENERAL_BROADCAST_TIMES = [
-  "0 7 * * *",
-  "30 9 * * *",
-  "0 12 * * *",
-  "30 14 * * *",
-  "0 17 * * *",
-  "30 19 * * *"
+// Broadcast Schedule: 8:00, 12:30, 15:00 (3:00 PM), 17:30 (5:30 PM)
+const BROADCAST_TIMES = [
+  "0 8 * * *",
+  "30 12 * * *",
+  "0 15 * * *",
+  "30 17 * * *"
 ];
 
 // 2. MIGRATION CONFIG
@@ -48,6 +41,7 @@ const DELAY_MAX_MS = 120000; // 2 minutes
 // Files for dynamic group names
 const SOURCE_GROUPS_FILE = "source_groups.txt";
 const TARGET_GROUP_FILE = "target_group.txt";
+const EXCLUDED_MEMBERS_FILE = "excluded_members.txt";
 
 // Check DEBUG mode from .env file
 const IS_DEBUG = process.env.DEBUG === "true";
@@ -173,17 +167,9 @@ async function sendStartupMessage() {
 function setupBroadcastCron() {
   console.log("📅 Setting up Broadcast Schedules...");
 
-  // Helper to split groups
-  const getGroups = () => {
-    const all = getListFromFile("groups.txt");
-    const special = all.filter((g) => g === SPECIAL_GROUP_NAME);
-    const others = all.filter((g) => g !== SPECIAL_GROUP_NAME);
-    return { special, others };
-  };
-
   // DEBUG OVERRIDE
   if (DEBUG_BROADCAST) {
-    console.log("⚠️ DEBUG_BROADCAST ACTIVE: Sending every 3 seconds...");
+    console.log("⚠️ DEBUG_BROADCAST ACTIVE: Sending every 15 seconds...");
     setInterval(async () => {
        const all = getListFromFile("groups.txt");
        const msg = getMessageFromFile();
@@ -195,50 +181,25 @@ function setupBroadcastCron() {
     return; // Skip standard schedules
   }
 
-  // 1. Special Group Schedule
-
-  // 1. Special Group Schedule
-  SPECIAL_BROADCAST_TIMES.forEach((time) => {
+  // Unified Schedule for ALL Groups
+  BROADCAST_TIMES.forEach((time) => {
     cron.schedule(
       time,
       async () => {
-        console.log(`📢 Special Broadcast Trigger (${time})...`);
+        console.log(`📢 Broadcast Trigger (${time})...`);
         
         if (!ENABLE_BROADCASTS) {
             console.log("🚫 Broadcasting is disabled via ENABLE_BROADCASTS.");
             return;
         }
 
-        const { special } = getGroups();
+        const allGroups = getListFromFile("groups.txt");
         const msg = getMessageFromFile();
-        if (special.length > 0 && msg) {
-          await broadcastToGroups(special, msg);
-        } else {
-            console.log("Skipping special broadcast (no group or message).");
-        }
-      },
-      { scheduled: true, timezone: "Asia/Jerusalem" }
-    );
-  });
 
-  // 2. General Groups Schedule
-  GENERAL_BROADCAST_TIMES.forEach((time) => {
-    cron.schedule(
-      time,
-      async () => {
-        console.log(`📢 General Broadcast Trigger (${time})...`);
-        
-        if (!ENABLE_BROADCASTS) {
-            console.log("🚫 Broadcasting is disabled via ENABLE_BROADCASTS.");
-            return;
-        }
-
-        const { others } = getGroups();
-        const msg = getMessageFromFile();
-        if (others.length > 0 && msg) {
-          await broadcastToGroups(others, msg);
+        if (allGroups.length > 0 && msg) {
+          await broadcastToGroups(allGroups, msg);
         } else {
-            console.log("Skipping general broadcast (no groups or message).");
+            console.log("Skipping broadcast (no groups or message).");
         }
       },
       { scheduled: true, timezone: "Asia/Jerusalem" }
@@ -343,6 +304,7 @@ async function processDailyMigration() {
 
     const sourceGroupNames = getListFromFile(SOURCE_GROUPS_FILE);
     const targetGroupName = getSingleLineFromFile(TARGET_GROUP_FILE);
+    const excludedNumbers = getListFromFile(EXCLUDED_MEMBERS_FILE);
 
     if (sourceGroupNames.length === 0) {
       console.error(`❌ No source groups found in ${SOURCE_GROUPS_FILE}`);
@@ -368,14 +330,18 @@ async function processDailyMigration() {
       return;
     }
 
-    // 3. Harvest Members
+    // 3. Harvest Members (Excluding Admins)
     let aggregatedCandidates = new Set();
     for (const sourceName of sourceGroupNames) {
       const sourceGroup = allGroups.find((c) => c.name === sourceName);
       if (sourceGroup) {
-        sourceGroup.participants.forEach((p) =>
-          aggregatedCandidates.add(p.id._serialized)
-        );
+        sourceGroup.participants.forEach((p) => {
+            // EXCLUDE ADMINS RULE: Check if admin or superadmin
+            const isParticipantAdmin = p.isAdmin || p.isSuperAdmin;
+            if (!isParticipantAdmin) {
+                aggregatedCandidates.add(p.id._serialized);
+            }
+        });
       }
     }
 
@@ -387,7 +353,13 @@ async function processDailyMigration() {
       const alreadyProcessed = state.processedIds.includes(id);
       const alreadyInTarget = targetMemberIds.includes(id);
       const isMe = id === myId;
-      return !alreadyProcessed && !alreadyInTarget && !isMe;
+
+      // Check against exclusion list (checks if ID contains the excluded number)
+      // ID format is usually "97259xxxxxx@c.us"
+      const userNumber = id.replace("@c.us", "");
+      const isExcluded = excludedNumbers.some(excluded => userNumber.includes(excluded));
+
+      return !alreadyProcessed && !alreadyInTarget && !isMe && !isExcluded;
     });
 
     console.log(`📊 Total candidates available: ${finalCandidates.length}`);
@@ -411,6 +383,13 @@ async function processDailyMigration() {
     if (batchSize <= 0) {
         console.log("⚠️ No daily quota left (checked late).");
         return;
+    }
+
+    console.log("🎲 Shuffling candidates (Randomize Order)...");
+    // Shuffle array (Fisher-Yates)
+    for (let i = finalCandidates.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [finalCandidates[i], finalCandidates[j]] = [finalCandidates[j], finalCandidates[i]];
     }
 
     const batchToAdd = finalCandidates.slice(0, batchSize);
