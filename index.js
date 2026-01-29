@@ -67,15 +67,15 @@ const client = new Client({
   // },
   puppeteer: {
     headless: IS_HEADLESS, // Force headless mode
-    // args: [
-    //   "--no-sandbox",
-    //   "--disable-setuid-sandbox",
-    //   "--disable-extensions",
-    //   "--disable-dev-shm-usage", // <--- ADD THIS LINE (Fixes the crash)
-    //   "--disable-accelerated-2d-canvas",
-    //   "--no-first-run",
-    //   "--no-zygote",
-    // ],
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-extensions",
+      "--disable-dev-shm-usage", // <--- ADD THIS LINE (Fixes the crash)
+      "--disable-accelerated-2d-canvas",
+      "--no-first-run",
+      "--no-zygote",
+    ],
   },
 });
 
