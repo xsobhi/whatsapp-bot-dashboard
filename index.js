@@ -5,6 +5,15 @@ const cron = require("node-cron");
 const fs = require("fs");
 
 // --- CONFIGURATION ---
+// Feature Flags
+const ENABLE_MEMBER_MIGRATION = false; // "adding from groups to target groups"
+// Debug Flags (User Request: "make a debug variables ... defaulted false")
+const DEBUG_MIGRATION = false;
+const DEBUG_BROADCAST = false;
+const IS_HEADLESS = false; // Set to false to see Chrome window
+
+// 1. BROADCAST CONFIG
+const ENABLE_BROADCASTS = true;       // "sending in groups"
 
 // 1. BROADCAST CONFIG
 // PROD: Run specific hours
@@ -50,24 +59,41 @@ if (IS_DEBUG) {
 }
 
 const client = new Client({
-  authStrategy: new LocalAuth(),
+  authStrategy: new LocalAuth({ clientId: "client-v2" }),
+  // webVersionCache: {
+  //   type: "remote",
+  //   remotePath:
+  //     "https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.2410.1.html",
+  // },
   puppeteer: {
-    headless: true, // Force headless mode
-    args: [
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
-      "--disable-extensions",
-      "--disable-dev-shm-usage", // <--- ADD THIS LINE (Fixes the crash)
-      "--disable-accelerated-2d-canvas",
-      "--no-first-run",
-      "--no-zygote",
-    ],
+    headless: IS_HEADLESS, // Force headless mode
+    // args: [
+    //   "--no-sandbox",
+    //   "--disable-setuid-sandbox",
+    //   "--disable-extensions",
+    //   "--disable-dev-shm-usage", // <--- ADD THIS LINE (Fixes the crash)
+    //   "--disable-accelerated-2d-canvas",
+    //   "--no-first-run",
+    //   "--no-zygote",
+    // ],
   },
 });
 
 client.on("qr", (qr) => {
   console.log("Scan this QR code with your WhatsApp app:");
   qrcode.generate(qr, { small: true });
+});
+
+client.on("loading_screen", (percent, message) => {
+    console.log("LOADING SCREEN", percent, message);
+});
+
+client.on("authenticated", () => {
+    console.log("AUTHENTICATED");
+});
+
+client.on("auth_failure", (msg) => {
+    console.error("AUTHENTICATION FAILURE", msg);
 });
 
 client.on("ready", () => {
@@ -155,12 +181,34 @@ function setupBroadcastCron() {
     return { special, others };
   };
 
+  // DEBUG OVERRIDE
+  if (DEBUG_BROADCAST) {
+    console.log("⚠️ DEBUG_BROADCAST ACTIVE: Sending every 3 seconds...");
+    setInterval(async () => {
+       const all = getListFromFile("groups.txt");
+       const msg = getMessageFromFile();
+       if (all.length > 0 && msg) {
+         console.log("📢 Debug Broadcast Trigger...");
+         await broadcastToGroups(all, msg);
+       }
+    }, 15000);
+    return; // Skip standard schedules
+  }
+
+  // 1. Special Group Schedule
+
   // 1. Special Group Schedule
   SPECIAL_BROADCAST_TIMES.forEach((time) => {
     cron.schedule(
       time,
       async () => {
         console.log(`📢 Special Broadcast Trigger (${time})...`);
+        
+        if (!ENABLE_BROADCASTS) {
+            console.log("🚫 Broadcasting is disabled via ENABLE_BROADCASTS.");
+            return;
+        }
+
         const { special } = getGroups();
         const msg = getMessageFromFile();
         if (special.length > 0 && msg) {
@@ -179,6 +227,12 @@ function setupBroadcastCron() {
       time,
       async () => {
         console.log(`📢 General Broadcast Trigger (${time})...`);
+        
+        if (!ENABLE_BROADCASTS) {
+            console.log("🚫 Broadcasting is disabled via ENABLE_BROADCASTS.");
+            return;
+        }
+
         const { others } = getGroups();
         const msg = getMessageFromFile();
         if (others.length > 0 && msg) {
@@ -213,6 +267,18 @@ async function broadcastToGroups(groupNamesArray, content) {
 
 // --- FUNCTIONS: MIGRATION SYSTEM (UPDATED) ---
 function setupMigrationCron() {
+  if (DEBUG_MIGRATION) {
+      console.log("⚠️ DEBUG_MIGRATION ACTIVE: Running frequent checks...");
+      // In debug, we trigger the check often. The logic inside handles the 3s delay between adds.
+      // We'll trigger every 10 seconds to keep it moving faster than the batch duration if batch is small,
+      // or essentially just keep it trying.
+      setInterval(async () => {
+          console.log("🚀 Debug Migration Trigger...");
+          await processDailyMigration();
+      }, 10000); // Check every 10s
+      return; 
+  }
+
   console.log(
     `📅 Migration Schedule: "${MIGRATION_SCHEDULE}" (Checking 4 times/day)`
   );
@@ -251,6 +317,11 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function processDailyMigration() {
   try {
+    if (!ENABLE_MEMBER_MIGRATION) {
+        console.log("🚫 Member migration is disabled via ENABLE_MEMBER_MIGRATION.");
+        return;
+    }
+
     // 1. Load Files & State
     let state = getMigrationState();
     const today = new Date().toISOString().split("T")[0]; // "YYYY-MM-DD"
@@ -262,7 +333,10 @@ async function processDailyMigration() {
         saveMigrationState(state);
     }
 
-    if (state.dailyCount >= MAX_DAILY_ADDITIONS) {
+
+
+    // DEBUG: Bypass limit
+    if (!DEBUG_MIGRATION && state.dailyCount >= MAX_DAILY_ADDITIONS) {
         console.log(`⚠️ Daily limit reached (${state.dailyCount}/${MAX_DAILY_ADDITIONS}). Skipping.`);
         return;
     }
@@ -355,8 +429,16 @@ async function processDailyMigration() {
             state.dailyCount = (state.dailyCount || 0) + 1;
             saveMigrationState(state);
 
-            // Wait 1-2 minutes
-            const waitTime = Math.floor(Math.random() * (DELAY_MAX_MS - DELAY_MIN_MS + 1)) + DELAY_MIN_MS;
+
+
+            // Wait 1-2 minutes (OR 3s if DEBUG)
+            let waitTime;
+            if (DEBUG_MIGRATION) {
+                waitTime = 3000;
+            } else {
+                waitTime = Math.floor(Math.random() * (DELAY_MAX_MS - DELAY_MIN_MS + 1)) + DELAY_MIN_MS;
+            }
+            
             console.log(`   ⏳ Waiting ${Math.round(waitTime / 1000)} seconds...`);
             await delay(waitTime);
 
