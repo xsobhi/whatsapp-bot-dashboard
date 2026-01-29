@@ -10,7 +10,7 @@ const ENABLE_MEMBER_MIGRATION = false; // "adding from groups to target groups"
 // Debug Flags (User Request: "make a debug variables ... defaulted false")
 const DEBUG_MIGRATION = false;
 const DEBUG_BROADCAST = false;
-const IS_HEADLESS = false; // Set to false to see Chrome window
+const IS_HEADLESS = true; // Set to false to see Chrome window
 
 // 1. BROADCAST CONFIG
 const ENABLE_BROADCASTS = true;       // "sending in groups"
