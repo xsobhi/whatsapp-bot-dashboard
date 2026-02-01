@@ -6,8 +6,10 @@ const config = require("./config");
 const utils = require("./utils");
 const logger = require("./logger");
 
-let client;
+    let client;
 let io;
+let lastQrCode = null;
+let currentStatus = "disconnected"; // disconnected, authenticated, ready
 
 function init(socketIo) {
     io = socketIo;
@@ -35,6 +37,13 @@ function init(socketIo) {
     client.initialize().catch((err) => logger.error("Init Error:", err));
 }
 
+function getState() {
+    return {
+        status: currentStatus,
+        qr: lastQrCode
+    };
+}
+
 function setupEvents() {
     client.on("qr", async (qr) => {
         logger.info("Scan current QR code via Web Dashboard or Terminal");
@@ -43,6 +52,8 @@ function setupEvents() {
         // Submit to Web
         try {
             const url = await QRCode.toDataURL(qr);
+            lastQrCode = url; // Store for new connections
+            currentStatus = "disconnected"; 
             if (io) io.emit('qr', url);
         } catch (err) {
             logger.error("Error generating web QR", err);
@@ -51,19 +62,26 @@ function setupEvents() {
 
     client.on("loading_screen", (percent, message) => {
         logger.info("LOADING SCREEN", percent, message);
+        currentStatus = "loading"; 
     });
 
     client.on("authenticated", () => {
         logger.info("AUTHENTICATED");
+        currentStatus = "authenticated";
+        lastQrCode = null;
         if (io) io.emit('status', 'authenticated');
     });
 
     client.on("auth_failure", (msg) => {
         logger.error("AUTHENTICATION FAILURE", msg);
+        currentStatus = "disconnected";
+        lastQrCode = null;
     });
 
     client.on("ready", () => {
         logger.success("Client is ready!");
+        currentStatus = "ready";
+        lastQrCode = null;
         if (io) io.emit('status', 'ready');
 
         setTimeout(() => {
@@ -387,4 +405,4 @@ async function getGroups() {
     }
 }
 
-module.exports = { init, getGroups };
+module.exports = { init, getGroups, getState };

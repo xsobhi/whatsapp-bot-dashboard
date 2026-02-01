@@ -72,6 +72,18 @@ app.get("/api/whatsapp-groups", async (req, res) => {
 io.on("connection", (socket) => {
     // Send initial logs
     socket.emit("init", { logs: logger.getLogs() });
+
+    // Send current status/QR
+    try {
+        const state = bot.getState();
+        if (state.status === 'authenticated' || state.status === 'ready') {
+            socket.emit('status', state.status);
+        } else if (state.qr) {
+            socket.emit('qr', state.qr);
+        }
+    } catch (e) {
+        logger.error("Error sending initial state:", e);
+    }
 });
 
 // --- STARTUP ---
