@@ -4,9 +4,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WhatsApp Bot Dashboard</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@200;300;400;500;700;800;900&display=swap" rel="stylesheet">
+    
     <!-- Icons -->
     <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <style>
+        .toast {
+            transition: opacity 0.3s ease;
+        }
+    </style>
 </head>
 <body>
     <div class="app-container">
@@ -102,14 +113,41 @@
                     <div class="card editor-card">
                         <div class="card-header">
                             <span id="current-filename" class="file-tag">Select a file</span>
-                            <button id="save-btn" class="primary-btn" disabled>
-                                <i class="ri-save-line"></i> <span class="trn" data-trn="save">Save Changes</span>
-                            </button>
+                            <div class="header-actions">
+                                <button id="add-item-btn" class="secondary-btn hidden" onclick="addNewItem()">
+                                    <i class="ri-add-line"></i> <span class="trn" data-trn="add">Add</span>
+                                </button>
+                                <button id="save-btn" class="primary-btn" disabled>
+                                    <i class="ri-save-line"></i> <span class="trn" data-trn="save">Save Changes</span>
+                                </button>
+                            </div>
                         </div>
+                        
+                        <!-- Text Mode -->
                         <textarea id="file-content" spellcheck="false" placeholder="Select a file to edit..."></textarea>
+                        
+                        <!-- UI Mode (Visual Editor) -->
+                        <div id="visual-editor" class="visual-editor hidden"></div>
                     </div>
                 </div>
             </section>
+
+        </main>
+    </div>
+
+    <!-- Modal for Item Selection -->
+    <div id="modal-overlay" class="modal-overlay hidden">
+        <div class="modal">
+            <div class="modal-header">
+                <h3 id="modal-title">Select Item</h3>
+                <button onclick="closeModal()" class="close-btn"><i class="ri-close-line"></i></button>
+            </div>
+            <div class="modal-body">
+                <input type="text" id="modal-search" placeholder="Search..." class="search-input">
+                <ul id="modal-list" class="selection-list"></ul>
+            </div>
+        </div>
+    </div>
 
         </main>
     </div>

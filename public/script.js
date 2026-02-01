@@ -62,7 +62,8 @@ const FILE_ALIASES = {
     "message.txt": { en: "Broadcast Message", ar: "رسالة النشر" },
     "source_groups.txt": { en: "Source Groups", ar: "المجموعات المصدر" },
     "target_group.txt": { en: "Target Group", ar: "المجموعة الهدف" },
-    "excluded_members.txt": { en: "Excluded Members", ar: "الأعضاء المستبعدين" }
+    "excluded_members.txt": { en: "Excluded Members", ar: "الأعضاء المستبعدين" },
+    "schedules.json": { en: "Schedules (JSON)", ar: "دليل الجدولة (JSON)" }
 };
 
 // --- INITIALIZATION ---
@@ -228,21 +229,337 @@ async function loadFileContent(filename, liElement) {
     document.getElementById('save-btn').disabled = true;
     document.getElementById('file-content').value = "Loading...";
 
+    // Clear previous state
+    const textarea = document.getElementById('file-content');
+    const visualEditor = document.getElementById('visual-editor');
+    const addItemBtn = document.getElementById('add-item-btn');
+    
+    textarea.classList.remove('hidden');
+    visualEditor.classList.add('hidden');
+    visualEditor.innerHTML = '';
+    addItemBtn.classList.add('hidden');
+
     try {
         const res = await fetch(`/api/files/${filename}`);
         const data = await res.json();
-        const textarea = document.getElementById('file-content');
+        
+        // Store raw content
         textarea.value = data.content;
         
+        // Check if JSON for Visual Editing
+        if (filename.endsWith('.json')) {
+            try {
+                const json = JSON.parse(data.content);
+                enableVisualEditor(filename, json);
+            } catch (e) {
+                console.warn("JSON Parse Error, falling back to text", e);
+            }
+        } 
+        // Check for Special Text Files
+        else if (['groups.txt', 'source_groups.txt', 'target_group.txt'].includes(filename)) {
+            const lines = data.content.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+            enableVisualEditor(filename, lines);
+        }
+
         // Enable save on change
         textarea.oninput = () => {
             document.getElementById('save-btn').disabled = false;
         };
-        document.getElementById('save-btn').disabled = true; // Reset until typed
+        document.getElementById('save-btn').disabled = true; 
     } catch (err) {
-        document.getElementById('file-content').value = "Error loading file.";
+        textarea.value = "Error loading file.";
     }
 }
+
+function enableVisualEditor(filename, data) {
+    const textarea = document.getElementById('file-content');
+    const visualEditor = document.getElementById('visual-editor');
+    const addItemBtn = document.getElementById('add-item-btn');
+    
+    textarea.classList.add('hidden');
+    visualEditor.classList.remove('hidden');
+    
+    // Show 'Add' button only for list types
+    if (filename !== 'target_group.txt') {
+        addItemBtn.classList.remove('hidden');
+    }
+
+    renderVisualEditor(filename, data);
+}
+
+// --- VISUAL EDITOR LOGIC ---
+let currentVisualData = null; // Renamed from currentJsonData to be generic
+
+function renderVisualEditor(filename, data) {
+    currentVisualData = data;
+    const container = document.getElementById('visual-editor');
+    container.innerHTML = '';
+
+    if (filename === 'schedules.json') {
+        data.forEach((item, index) => {
+            container.appendChild(createScheduleItem(item, index));
+        });
+    } else if (filename === 'excluded_members.json') {
+        data.forEach((item, index) => {
+            container.appendChild(createExcludedItem(item, index));
+        });
+    } else if (filename === 'groups.txt' || filename === 'source_groups.txt') {
+        container.appendChild(createGroupListItem(filename, data));
+    } else if (filename === 'target_group.txt') {
+        container.appendChild(createTargetGroupItem(data));
+    }
+}
+
+function updateContentFromVisual() {
+    const textarea = document.getElementById('file-content');
+    
+    if (currentFile.endsWith('.json')) {
+        textarea.value = JSON.stringify(currentVisualData, null, 2);
+    } else {
+        // Text Files: Join with newlines
+        if (Array.isArray(currentVisualData)) {
+            textarea.value = currentVisualData.join('\n');
+        } else {
+             textarea.value = currentVisualData; // Should be array usually, but safety check
+        }
+    }
+    document.getElementById('save-btn').disabled = false;
+}
+
+// 3. Simple Group List Renderer (for groups.txt / source_groups.txt)
+function createGroupListItem(filename, data) {
+    const title = filename === 'groups.txt' ? 'Broadcast Groups' : 'Source Groups';
+    const div = document.createElement('div');
+    div.className = 'card-item';
+    div.innerHTML = `
+        <div class="item-header">
+            <span class="item-title">${title}</span>
+        </div>
+        <div class="form-group">
+             <div class="tag-container">
+                ${data.map((g, index) => `
+                    <span class="tag">
+                        ${g} <i class="ri-close-line tag-remove" onclick="removeSimpleGroup(${index})"></i>
+                    </span>
+                `).join('')}
+            </div>
+            <div style="margin-top: 1rem; text-align: center; color: var(--text-secondary); font-size: 0.9rem;">
+                Use the "+ Add" button in top right to add a group.
+            </div>
+        </div>
+    `;
+    return div;
+}
+
+function removeSimpleGroup(index) {
+    currentVisualData.splice(index, 1);
+    updateContentFromVisual();
+    renderVisualEditor(currentFile, currentVisualData);
+}
+
+// 4. Target Group Renderer
+function createTargetGroupItem(data) {
+    // data is array of lines, usually just 1
+    const currentTarget = data.length > 0 ? data[0] : "None Selected";
+    
+    const div = document.createElement('div');
+    div.className = 'card-item';
+    div.innerHTML = `
+        <div class="item-header">
+            <span class="item-title">Target Group (Single)</span>
+        </div>
+        <div class="form-group">
+            <label>Current Target:</label>
+            <div style="font-size: 1.2rem; font-weight: bold; margin-bottom: 1rem; color: var(--accent);">
+                ${currentTarget}
+            </div>
+            <button class="add-tag-btn" onclick="openGroupSelector(0, 'target')">Select Group</button>
+        </div>
+    `;
+    return div;
+}
+
+
+// 1. Schedules Renderer
+function createScheduleItem(item, index) {
+    const div = document.createElement('div');
+    div.className = 'card-item';
+    div.innerHTML = `
+        <div class="item-header">
+            <span class="item-title">${item.name || 'Untitled Schedule'}</span>
+            <div class="item-actions">
+                <button class="danger-btn" onclick="deleteItem(${index})"><i class="ri-delete-bin-line"></i></button>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Schedule Name</label>
+            <input type="text" class="form-input" value="${item.name || ''}" onchange="updateScheduleField(${index}, 'name', this.value)">
+        </div>
+        <div class="form-group">
+            <label>Cron Times (one per line)</label>
+            <textarea class="form-input" rows="3" onchange="updateScheduleCron(${index}, this.value)">${(item.cron || []).join('\n')}</textarea>
+        </div>
+        <div class="form-group">
+            <label>Target Groups</label>
+            <div class="tag-container" id="tags-${index}">
+                ${(item.groups || []).map(g => `
+                    <span class="tag">
+                        ${g} <i class="ri-close-line tag-remove" onclick="removeGroupFromSchedule(${index}, '${g}')"></i>
+                    </span>
+                `).join('')}
+                <button class="add-tag-btn" onclick="openGroupSelector(${index}, 'schedule')">+ Add Group</button>
+            </div>
+        </div>
+    `;
+    return div;
+}
+
+function updateScheduleField(index, field, value) {
+    currentVisualData[index][field] = value;
+    updateContentFromVisual();
+    if (field === 'name') renderVisualEditor(currentFile, currentVisualData);
+}
+
+function updateScheduleCron(index, value) {
+    currentVisualData[index].cron = value.split('\n').filter(s => s.trim().length > 0);
+    updateContentFromVisual();
+}
+
+function removeGroupFromSchedule(index, groupName) {
+    currentVisualData[index].groups = currentVisualData[index].groups.filter(g => g !== groupName);
+    updateContentFromVisual();
+    renderVisualEditor(currentFile, currentVisualData);
+}
+
+// 2. Excluded Members Renderer
+function createExcludedItem(item, index) {
+    const div = document.createElement('div');
+    div.className = 'card-item';
+    div.innerHTML = `
+        <div class="item-header">
+            <span class="item-title">${item.name || item.number || 'Unknown'}</span>
+            <div class="item-actions">
+                <button class="danger-btn" onclick="deleteItem(${index})"><i class="ri-delete-bin-line"></i></button>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Phone Number (with country code)</label>
+            <input type="text" class="form-input" value="${item.number || ''}" onchange="updateExcludedField(${index}, 'number', this.value)">
+        </div>
+        <div class="form-group">
+            <label>Name (Optional)</label>
+            <input type="text" class="form-input" value="${item.name || ''}" onchange="updateExcludedField(${index}, 'name', this.value)">
+        </div>
+    `;
+    return div;
+}
+
+function updateExcludedField(index, field, value) {
+    currentVisualData[index][field] = value;
+    updateContentFromVisual();
+}
+
+// Shared Actions
+window.deleteItem = (index) => {
+    if(!confirm("Are you sure?")) return;
+    currentVisualData.splice(index, 1);
+    updateContentFromVisual();
+    renderVisualEditor(currentFile, currentVisualData);
+};
+
+window.addNewItem = () => {
+    if (currentFile === 'schedules.json') {
+        currentVisualData.push({ name: "New Schedule", cron: [], groups: [] });
+    } else if (currentFile === 'excluded_members.json') {
+        currentVisualData.push({ number: "", name: "" });
+    } else if (currentFile === 'groups.txt' || currentFile === 'source_groups.txt') {
+        // For simple lists, 'Add' opens selector directly
+        openGroupSelector(0, 'simple-list');
+        return; 
+    }
+    updateContentFromVisual();
+    renderVisualEditor(currentFile, currentVisualData);
+};
+
+// --- MODAL & GROUP SELECTOR ---
+let targetIndex = -1;
+let selectorMode = 'schedule'; // 'schedule', 'target', 'simple-list'
+
+window.openGroupSelector = async (index, mode = 'schedule') => {
+    targetIndex = index;
+    selectorMode = mode;
+    
+    const modal = document.getElementById('modal-overlay');
+    const list = document.getElementById('modal-list');
+    const title = document.getElementById('modal-title');
+    
+    title.textContent = "Select Group";
+    list.innerHTML = '<li style="padding:1rem; text-align:center">Loading...</li>';
+    modal.classList.remove('hidden');
+
+    try {
+        const res = await fetch('/api/whatsapp-groups');
+        const groups = await res.json();
+        
+        list.innerHTML = '';
+        
+        // Add Wildcard Option (Only for schedules)
+        if (mode === 'schedule') {
+             const wildcardLi = document.createElement('li');
+            wildcardLi.innerHTML = `<strong>* (All Others)</strong>`;
+            wildcardLi.onclick = () => selectGroup('*');
+            list.appendChild(wildcardLi);
+        }
+
+        groups.forEach(g => {
+            const li = document.createElement('li');
+            li.textContent = g.name;
+            li.onclick = () => selectGroup(g.name);
+            list.appendChild(li);
+        });
+        
+        // Search Filter
+        document.getElementById('modal-search').oninput = (e) => {
+            const term = e.target.value.toLowerCase();
+            Array.from(list.children).forEach(li => {
+                const text = li.textContent.toLowerCase();
+                li.style.display = text.includes(term) ? 'block' : 'none';
+            });
+        };
+
+    } catch (e) {
+        list.innerHTML = '<li style="color:var(--error)">Failed to load groups</li>';
+    }
+};
+
+function selectGroup(groupName) {
+    if (selectorMode === 'schedule') {
+        const schedule = currentVisualData[targetIndex];
+        if (!schedule.groups.includes(groupName)) {
+            schedule.groups.push(groupName);
+        }
+    } else if (selectorMode === 'target') {
+        // Replace single item
+        currentVisualData[0] = groupName;
+        // Ensure only one item exists
+        if (currentVisualData.length > 1) currentVisualData = [groupName];
+        if (currentVisualData.length === 0) currentVisualData.push(groupName);
+    } else if (selectorMode === 'simple-list') {
+        // Add if not exists
+        if (!currentVisualData.includes(groupName)) {
+            currentVisualData.push(groupName);
+        }
+    }
+    
+    updateContentFromVisual();
+    renderVisualEditor(currentFile, currentVisualData);
+    closeModal();
+}
+
+window.closeModal = () => {
+    document.getElementById('modal-overlay').classList.add('hidden');
+    document.getElementById('modal-search').value = '';
+};
 
 document.getElementById('save-btn').addEventListener('click', async () => {
     if (!currentFile) return;
@@ -264,7 +581,7 @@ document.getElementById('save-btn').addEventListener('click', async () => {
         if (result.success) {
             showToast(TRN[currentLang].toast_saved);
         } else {
-            showToast(TRN[currentLang].toast_error);
+            showToast(result.error || TRN[currentLang].toast_error);
         }
     } catch (err) {
         showToast("Network Error");
@@ -277,11 +594,19 @@ document.getElementById('save-btn').addEventListener('click', async () => {
     }
 });
 
+let toastTimeout;
 function showToast(msg) {
     const toast = document.getElementById('toast');
     toast.textContent = msg;
     toast.classList.remove('hidden');
-    setTimeout(() => toast.classList.add('hidden'), 3000);
+    toast.style.opacity = '1';
+    
+    if (toastTimeout) clearTimeout(toastTimeout);
+    
+    toastTimeout = setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.classList.add('hidden'), 300);
+    }, 3000);
 }
 
 // Start

@@ -45,6 +45,14 @@ app.post("/api/files/:filename", (req, res) => {
     }
     
     // Safety check: ensure we are writing text
+    if (filename.endsWith(".json")) {
+        try {
+            JSON.parse(content);
+        } catch (e) {
+            return res.status(400).json({ error: "Invalid JSON: " + e.message });
+        }
+    }
+
     const success = utils.saveFileContent(filename, content);
     if (success) {
         logger.info(`📝 File updated via Web UI: ${filename}`);
@@ -52,6 +60,12 @@ app.post("/api/files/:filename", (req, res) => {
     } else {
         res.status(500).json({ error: "Failed to save file" });
     }
+});
+
+// 3. WhatsApp Data API
+app.get("/api/whatsapp-groups", async (req, res) => {
+    const groups = await bot.getGroups();
+    res.json(groups);
 });
 
 // --- SOCKET.IO ---

@@ -101,24 +101,66 @@ function setupBroadcastCron() {
         return;
     }
 
-    config.BROADCAST_TIMES.forEach((time) => {
-        cron.schedule(time, async () => {
-            logger.info(`📢 Broadcast Trigger (${time})...`);
-            
-            if (!config.ENABLE_BROADCASTS) {
-                logger.info("🚫 Broadcasting disabled.");
-                return;
-            }
+    const schedules = utils.getJsonFile(config.FILES.SCHEDULES);
+    if (!schedules || !Array.isArray(schedules)) {
+        logger.error("❌ Failed to load schedules.json or invalid format.");
+        return;
+    }
 
-            const allGroups = utils.getListFromFile(config.FILES.GROUPS);
-            const msg = utils.getFileContent(config.FILES.MESSAGE);
+    // Identify groups that are explicitly targeted by specific schedules
+    const explicitlyScheduled = new Set();
+    schedules.forEach(process => {
+        if (Array.isArray(process.groups)) {
+            process.groups.forEach(g => {
+                if (g !== "*") explicitlyScheduled.add(g);
+            });
+        }
+    });
 
-            if (allGroups.length > 0 && msg) {
-                await broadcastToGroups(allGroups, msg);
-            } else {
-                logger.info("Skipping broadcast (no groups or message).");
-            }
-        }, { scheduled: true, timezone: "Asia/Jerusalem" });
+    schedules.forEach((schedule) => {
+        const { name, cron: cronTimes, groups } = schedule;
+        if (!Array.isArray(cronTimes) || !Array.isArray(groups)) {
+            logger.warn(`⚠️ Invalid schedule format: ${name}`);
+            return;
+        }
+
+        cronTimes.forEach((time) => {
+            cron.schedule(time, async () => {
+                logger.info(`📢 Broadcast Trigger: "${name}" (${time})...`);
+                
+                if (!config.ENABLE_BROADCASTS) {
+                    logger.info("🚫 Broadcasting disabled.");
+                    return;
+                }
+
+                const msg = utils.getFileContent(config.FILES.MESSAGE);
+                if (!msg) { 
+                    logger.info("Skipping broadcast (no message content).");
+                    return;
+                }
+
+                // Filter groups based on the schedule rules
+                // 1. Get all currently enabled groups from groups.txt
+                const allEnabledGroups = utils.getListFromFile(config.FILES.GROUPS);
+                
+                let targetGroupNames = [];
+
+                if (groups.includes("*")) {
+                    // WILDCARD: Send to all enabled groups EXCEPT those explicitly handled by other schedules
+                    targetGroupNames = allEnabledGroups.filter(g => !explicitlyScheduled.has(g));
+                } else {
+                    // EXPLICIT: Send to listed groups, provided they are in the enabled list
+                    targetGroupNames = groups.filter(g => allEnabledGroups.includes(g));
+                }
+
+                if (targetGroupNames.length > 0) {
+                    logger.info(`   -> Targeting ${targetGroupNames.length} groups for "${name}"`);
+                    await broadcastToGroups(targetGroupNames, msg);
+                } else {
+                    logger.info(`   -> No targets for "${name}" (groups might be disabled or handled elsewhere).`);
+                }
+            }, { scheduled: true, timezone: "Asia/Jerusalem" });
+        });
     });
 }
 
@@ -182,7 +224,11 @@ async function processDailyMigration() {
 
         const sourceGroupNames = utils.getListFromFile(config.FILES.SOURCE_GROUPS);
         const targetGroupName = utils.getSingleLineFromFile(config.FILES.TARGET_GROUP);
-        const excludedNumbers = utils.getListFromFile(config.FILES.EXCLUDED_MEMBERS);
+        
+        // Excluded members is now a JSON file array: [{ number: "...", name: "..." }]
+        const excludedList = utils.getJsonFile(config.FILES.EXCLUDED_MEMBERS) || [];
+        // Flatten to just numbers for easy checking
+        const excludedNumbers = excludedList.map(e => e.number);
 
         if (sourceGroupNames.length === 0 || !targetGroupName) {
             logger.error("❌ Configure source/target groups properly.");
@@ -329,4 +375,16 @@ async function getChatsSafe() {
     }
 }
 
-module.exports = { init };
+async function getGroups() {
+    try {
+        const chats = await getChatsSafe();
+        return chats
+            .filter(c => c.isGroup)
+            .map(c => ({ name: c.name, id: c.id._serialized }));
+    } catch (err) {
+        logger.error("Error fetching groups:", err);
+        return [];
+    }
+}
+
+module.exports = { init, getGroups };

@@ -15,14 +15,8 @@ module.exports = {
   PORT: 3021,
   IS_HEADLESS: true, // Set to false to see Chrome window
   
-  // Broadcast Schedule: 8:00, 12:30, 15:00, 17:30
-  BROADCAST_TIMES: [
-    "0 8 * * *",
-    "30 12 * * *",
-    "0 15 * * *",
-    "30 17 * * *"
-  ],
-
+  // Broadcast Schedule: Configured in schedules.json
+  
   // Migration Config
   MIGRATION_SCHEDULE: "0 */6 * * *",
   MAX_DAILY_ADDITIONS: 25,
@@ -37,8 +31,9 @@ module.exports = {
     MESSAGE: "message.txt",
     SOURCE_GROUPS: "source_groups.txt",
     TARGET_GROUP: "target_group.txt",
-    EXCLUDED_MEMBERS: "excluded_members.txt",
-    MIGRATION_STATE: "migration_state.json"
+    EXCLUDED_MEMBERS: "excluded_members.json",
+    MIGRATION_STATE: "migration_state.json",
+    SCHEDULES: "schedules.json"
   },
 
   // Editables List (for UI)
@@ -47,6 +42,7 @@ module.exports = {
     "message.txt",
     "source_groups.txt",
     "target_group.txt",
-    "excluded_members.txt"
+    "excluded_members.json",
+    "schedules.json"
   ]
 };

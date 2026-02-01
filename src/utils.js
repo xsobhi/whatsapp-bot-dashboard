@@ -77,5 +77,27 @@ module.exports = {
   saveFileContent,
   getMigrationState,
   saveMigrationState,
+  getJsonFile,
+  saveJsonFile,
   delay
 };
+
+function getJsonFile(filename) {
+    try {
+        if (!fs.existsSync(filename)) return null;
+        return JSON.parse(fs.readFileSync(filename, "utf8"));
+    } catch (error) {
+        console.error(`Error reading JSON ${filename}:`, error.message);
+        return null;
+    }
+}
+
+function saveJsonFile(filename, data) {
+    try {
+        fs.writeFileSync(filename, JSON.stringify(data, null, 2), "utf8");
+        return true;
+    } catch (error) {
+        console.error(`Error writing JSON to ${filename}:`, error.message);
+        return false;
+    }
+}
