@@ -1,10 +1,21 @@
 require("dotenv").config();
 const path = require("path");
+const fs = require("fs");
+
+// Load Mutable Settings
+let settings = {};
+try {
+  if (fs.existsSync("settings.json")) {
+    settings = JSON.parse(fs.readFileSync("settings.json", "utf8"));
+  }
+} catch (e) {
+  console.error("Failed to load settings.json", e);
+}
 
 module.exports = {
-  // Feature Flags
-  ENABLE_MEMBER_MIGRATION: false,
-  ENABLE_BROADCASTS: true,
+  // Feature Flags (Mutable)
+  ENABLE_MEMBER_MIGRATION: settings.enable_member_migration ?? false,
+  ENABLE_BROADCASTS: settings.enable_broadcasts ?? true,
   
   // Debug Flags
   IS_DEBUG: process.env.DEBUG === "true",
@@ -13,13 +24,12 @@ module.exports = {
   
   // App Config
   PORT: 3021,
-  IS_HEADLESS: true, // Set to false to see Chrome window
+  IS_HEADLESS: settings.is_headless ?? true,
+  TIMEZONE: settings.timezone || "Asia/Jerusalem",
   
-  // Broadcast Schedule: Configured in schedules.json
-  
-  // Migration Config
-  MIGRATION_SCHEDULE: "0 */6 * * *",
-  MAX_DAILY_ADDITIONS: 25,
+  // Migration Config (Mutable)
+  MIGRATION_SCHEDULE: settings.migration_schedule || "0 */6 * * *",
+  MAX_DAILY_ADDITIONS: settings.max_daily_additions || 25,
   BATCH_MIN: 5,
   BATCH_MAX: 10,
   DELAY_MIN_MS: 60000,

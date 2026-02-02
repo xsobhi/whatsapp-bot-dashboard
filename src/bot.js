@@ -136,6 +136,10 @@ function setupBroadcastCron() {
     });
 
     schedules.forEach((schedule) => {
+        if (schedule.enabled === false) {
+            logger.info(`🚫 Schedule "${schedule.name}" is disabled.`);
+            return;
+        }
         const { name, cron: cronTimes, groups } = schedule;
         if (!Array.isArray(cronTimes) || !Array.isArray(groups)) {
             logger.warn(`⚠️ Invalid schedule format: ${name}`);
@@ -177,7 +181,7 @@ function setupBroadcastCron() {
                 } else {
                     logger.info(`   -> No targets for "${name}" (groups might be disabled or handled elsewhere).`);
                 }
-            }, { scheduled: true, timezone: "Asia/Jerusalem" });
+            }, { scheduled: true, timezone: config.TIMEZONE });
         });
     });
 }
@@ -216,7 +220,7 @@ function setupMigrationCron() {
     cron.schedule(config.MIGRATION_SCHEDULE, async () => {
         logger.info("🚀 Starting Daily Member Migration...");
         await processDailyMigration();
-    }, { scheduled: true, timezone: "Asia/Jerusalem" });
+    }, { scheduled: true, timezone: config.TIMEZONE });
 }
 
 async function processDailyMigration() {
@@ -405,4 +409,43 @@ async function getGroups() {
     }
 }
 
-module.exports = { init, getGroups, getState };
+async function getMemberInfo(number) {
+    try {
+        if (!client || !client.info) return { name: "", groups: [] };
+        
+        // Normalize number
+        let id = number.includes("@") ? number : `${number}@c.us`;
+        
+        // 1. Get Contact Info
+        let name = "";
+        try {
+            const contact = await client.getContactById(id);
+            // Use name or pushname or formatted number
+            name = contact.name || contact.pushname || contact.number; 
+        } catch (e) {
+            logger.warn(`Could not fetch contact for ${number}: ${e.message}`);
+        }
+
+        // 2. Find Groups
+        const chats = await getChatsSafe();
+        const groups = [];
+        
+        for (const chat of chats) {
+            if (chat.isGroup) {
+                // Check participants
+                const isMember = chat.participants.some(p => p.id._serialized === id);
+                if (isMember) {
+                    groups.push(chat.name);
+                }
+            }
+        }
+
+        return { name, groups };
+
+    } catch (err) {
+        logger.error("Error in getMemberInfo:", err);
+        return { name: "", groups: [] };
+    }
+}
+
+module.exports = { init, getGroups, getState, getMemberInfo };

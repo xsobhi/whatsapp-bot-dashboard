@@ -1,0 +1,33 @@
+<!-- Modal Overlay (Tailwind) -->
+<div id="group-modal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <!-- Backdrop -->
+    <div class="fixed inset-0 bg-gray-900/75 transition-opacity opacity-0 pointer-events-none" id="modal-backdrop"></div>
+
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+            <!-- Panel -->
+            <div class="relative transform overflow-hidden rounded-xl bg-white dark:bg-dark-card text-left rtl:text-right shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95 pointer-events-none" id="modal-panel">
+                
+                <div class="border-b border-gray-200 dark:border-dark-border px-4 py-3 sm:px-6 flex justify-between items-center">
+                    <h3 class="text-base font-semibold leading-6 text-gray-900 dark:text-white trn" data-trn="select_group" id="modal-title">Select Group</h3>
+                    <button type="button" class="text-gray-400 hover:text-gray-500 focus:outline-none" id="modal-close">
+                        <i class="ri-close-line text-xl"></i>
+                    </button>
+                </div>
+
+                <div class="px-4 py-4 sm:p-6">
+                    <div class="relative mb-4">
+                        <i class="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 rtl:right-3 rtl:left-auto"></i>
+                        <input type="text" id="modal-search" class="w-full pl-10 rtl:pr-10 rtl:pl-4 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm transition-shadow trn-ph" placeholder="Search groups...">
+                    </div>
+                    
+                    <div id="modal-list" class="max-h-60 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
+                        <!-- Items -->
+                        <div class="text-center text-gray-500 py-4 text-sm trn" data-trn="loading_groups">Loading...</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>

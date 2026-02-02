@@ -1,0 +1,237 @@
+const translations = {
+    en: {
+        // Sidebar
+        menu_main: "Main",
+        dashboard: "Dashboard",
+        settings: "Settings",
+        menu_broadcast: "Broadcasting",
+        schedules: "Schedules",
+        target_groups: "Target Groups",
+        message_content: "Message Content",
+        menu_migration: "Migration",
+        source_groups: "Source Groups",
+        destination_group: "Dest. Group",
+        excluded_members: "Excluded Members",
+        toggle_theme: "Toggle Theme",
+        
+        // Dashboard
+        dashboard_title: "Dashboard",
+        dashboard_desc: "Overview of your WhatsApp Bot status and activity.",
+        connection_status: "Connection Status",
+        system_online: "System Online",
+        bot_running: "The bot is authenticated with WhatsApp and running normally.",
+        scan_qr: "Scan QR Code",
+        qr_instruction: "Open WhatsApp > Linked Devices > Link Device",
+        waiting_qr: "Waiting for QR...",
+        system_logs: "System Logs",
+        clear_logs: "Clear",
+        connected: "Connected",
+        disconnected: "Disconnected",
+        stats_schedules: "Active Schedules",
+        stats_groups: "Target Groups",
+        stats_excluded: "Excluded Members",
+
+        // Settings
+        settings_title: "System Settings",
+        settings_desc: "Configure the core behavior of your WhatsApp bot.",
+        features: "Features",
+        enable_broadcasts: "Enable Broadcasts",
+        broadcast_desc: "Allow the bot to send scheduled messages.",
+        enable_migration: "Enable Migration",
+        migration_desc: "Allow adding members from source to target groups.",
+        headless_mode: "Headless Mode",
+        headless_desc: "Run Chrome in background (requires restart).",
+        advanced_config: "Advanced Config",
+        migration_schedule: "Migration Schedule",
+        max_daily: "Max Daily Additions",
+        timezone: "Timezone",
+        timezone_desc: "Set the local time for cron schedules.",
+        save_settings: "Save Settings",
+        
+        // Migration Schedule Presets
+        every_hour: "Every Hour",
+        every_6_hours: "Every 6 Hours",
+        every_12_hours: "Every 12 Hours",
+        daily_midnight: "Daily at Midnight",
+        custom_schedule: "Custom (Cron Expression)",
+
+        // Editors
+        file_editor: "File Editor",
+        editor_desc: "Manage bot configurations, broadcasts, and excluded members.",
+        save_changes: "Save Changes",
+        saved: "Saved",
+        saving: "Saving...",
+        error: "Error",
+        
+        // Specific Pages
+        manage_schedules: "Manage Schedules",
+        manage_schedules_desc: "Set up automated broadcast times and their target groups.",
+        manage_groups: "Manage Groups",
+        manage_groups_desc: "Edit the list of WhatsApp groups.",
+        manage_target_group: "Target Group",
+        manage_target_group_desc: "Select the single destination group for member migration.",
+        manage_excluded: "Excluded Members",
+        manage_excluded_desc: "Prevent specific users from being migrated.",
+        edit_message: "Edit Message",
+        edit_message_desc: "Content to be sent during broadcasts.",
+
+        // Actions / Labels
+        add_schedule: "Add Schedule",
+        add_time: "Add Time",
+        select_groups: "Select Groups",
+        schedule_name: "Schedule Name",
+        broadcast_times: "Broadcast Times",
+        target_groups_label: "Target Groups",
+        no_times_set: "No times set",
+        no_groups_selected: "No groups selected",
+        delete_confirm: "Are you sure?",
+        
+        add_member: "Add Member",
+        search_placeholder: "Search...",
+        phone_number: "Phone Number",
+        custom_name: "Custom Name",
+        sync: "Sync",
+        remove: "Remove",
+        no_members: "No members found.",
+        
+        from_whatsapp: "From WhatsApp",
+        add_manual: "Add Manually",
+        add: "Add",
+        select_group: "Select Group",
+        current_selection: "Current Selection",
+        no_selection: "No group selected",
+
+        // Modal
+        loading_groups: "Loading groups...",
+        all_groups_wildcard: "* (All Groups)",
+        failed_load_groups: "Failed to load groups"
+    },
+    ar: {
+        // Sidebar
+        menu_main: "الرئيسية",
+        dashboard: "لوحة التحكم",
+        settings: "الإعدادات",
+        menu_broadcast: "النشر",
+        schedules: "الجداول الزمنية",
+        target_groups: "المجموعات المستهدفة",
+        message_content: "محتوى الرسالة",
+        menu_migration: "نقل الأعضاء",
+        source_groups: "المجموعات المصدر",
+        destination_group: "المجموعة الهدف",
+        excluded_members: "الأعضاء المستبعدين",
+        toggle_theme: "تغيير المظهر",
+        
+        // Dashboard
+        dashboard_title: "لوحة التحكم",
+        dashboard_desc: "نظرة عامة على حالة ونشاط بوت الواتساب.",
+        connection_status: "حالة الاتصال",
+        system_online: "النظام متصل",
+        bot_running: "البوت متصل بالواتساب ويعمل بشكل طبيعي.",
+        scan_qr: "مسح رمز الاستجابة السريعة",
+        qr_instruction: "افتح واتساب > الأجهزة المرتبطة > ربط جهاز",
+        waiting_qr: "بانتظار الرمز...",
+        system_logs: "سجلات النظام",
+        clear_logs: "مسح",
+        connected: "متصل",
+        disconnected: "غير متصل",
+        stats_schedules: "الجداول النشطة",
+        stats_groups: "المجموعات المستهدفة",
+        stats_excluded: "الأعضاء المستبعدين",
+
+        // Settings
+        settings_title: "إعدادات النظام",
+        settings_desc: "تكوين السلوك الأساسي لبوت الواتساب.",
+        features: "الميزات",
+        enable_broadcasts: "تفعيل النشر",
+        broadcast_desc: "السماح للبوت بإرسال الرسائل المجدولة.",
+        enable_migration: "تفعيل نقل الأعضاء",
+        migration_desc: "السماح بإضافة أعضاء من المصدر إلى الهدف.",
+        headless_mode: "وضع الخلفية (Headless)",
+        headless_desc: "تشغيل كروم في الخلفية (يتطلب إعادة تشغيل).",
+        advanced_config: "إعدادات متقدمة",
+        migration_schedule: "جدول النقل",
+        max_daily: "الحد الأقصى للإضافات اليومية",
+        timezone: "المنطقة الزمنية",
+        timezone_desc: "ضبط الوقت المحلي للجداول الزمنية.",
+        save_settings: "حفظ الإعدادات",
+
+        // Migration Schedule Presets
+        every_hour: "كل ساعة",
+        every_6_hours: "كل 6 ساعات",
+        every_12_hours: "كل 12 ساعة",
+        daily_midnight: "يومياً عند منتصف الليل",
+        custom_schedule: "مخصص (Cron Expression)",
+
+        // Editors
+        file_editor: "محرر الملفات",
+        editor_desc: "إدارة إعدادات البوت، قوائم النشر، والأعضاء المستبعدين.",
+        save_changes: "حفظ التغييرات",
+        saved: "تم الحفظ",
+        saving: "جاري الحفظ...",
+        error: "خطأ",
+        
+        // Specific Pages
+        manage_schedules: "إدارة الجداول",
+        manage_schedules_desc: "إعداد أوقات النشر الآلي والمجموعات المستهدفة.",
+        manage_groups: "إدارة المجموعات",
+        manage_groups_desc: "تعديل قائمة مجموعات الواتساب.",
+        manage_target_group: "المجموعة الهدف",
+        manage_target_group_desc: "تحديد المجموعة الواحدة لاستقبال الأعضاء المنقولين.",
+        manage_excluded: "الأعضاء المستبعدين",
+        manage_excluded_desc: "منع أعضاء محددين من النقل.",
+        edit_message: "تعديل الرسالة",
+        edit_message_desc: "المحتوى الذي سيتم إرساله أثناء النشر.",
+
+        // Actions
+        add_schedule: "إضافة جدول",
+        add_time: "إضافة وقت",
+        select_groups: "تحديد المجموعات",
+        schedule_name: "اسم الجدول",
+        broadcast_times: "أوقات النشر",
+        target_groups_label: "المجموعات المستهدفة",
+        no_times_set: "لم يتم تحديد أوقات",
+        no_groups_selected: "لم يتم تحديد مجموعات",
+        delete_confirm: "هل أنت متأكد؟",
+
+        add_member: "إضافة عضو",
+        search_placeholder: "بحث...",
+        phone_number: "رقم الهاتف",
+        custom_name: "اسم مخصص",
+        sync: "تحديث",
+        remove: "حذف",
+        no_members: "لا يوجد أعضاء.",
+
+        from_whatsapp: "من واتساب",
+        add_manual: "إضافة يدوية",
+        add: "إضافة",
+        select_group: "اختر مجموعة",
+        current_selection: "الاختيار الحالي",
+        no_selection: "لم يتم اختيار مجموعة",
+
+        // Modal
+        loading_groups: "جاري تحميل المجموعات...",
+        all_groups_wildcard: "* (كل المجموعات)",
+        failed_load_groups: "فشل تحميل المجموعات"
+    }
+};
+
+module.exports = {
+    get: (lang, key) => {
+        return (translations[lang] && translations[lang][key]) || translations['en'][key] || key;
+    },
+    middleware: (req, res, next) => {
+        // Simple cookie parser logic since I haven't installed cookie-parser yet
+        // and I want to avoid adding dependencies if possible, but it's cleaner to read header directly.
+        let lang = 'en';
+        if (req.headers.cookie) {
+            const match = req.headers.cookie.match(/lang=([^;]+)/);
+            if (match) lang = match[1];
+        }
+        
+        req.lang = lang === 'ar' ? 'ar' : 'en';
+        res.locals.lang = req.lang;
+        res.locals.dir = req.lang === 'ar' ? 'rtl' : 'ltr';
+        res.locals.t = (key) => (translations[req.lang] && translations[req.lang][key]) || translations['en'][key] || key;
+        next();
+    }
+};

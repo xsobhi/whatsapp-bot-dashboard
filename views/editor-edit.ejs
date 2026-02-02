@@ -1,0 +1,95 @@
+<%- include('partials/header') %>
+
+<div class="flex flex-col h-full">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 shrink-0">
+        <div class="flex items-center gap-4">
+            <a href="/editor" class="w-8 h-8 flex items-center justify-center rounded-full border border-gray-200 dark:border-dark-border hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400 transition-colors">
+                <i class="ri-arrow-left-line rtl:rotate-180"></i>
+            </a>
+            <div>
+                <h1 class="text-xl font-bold text-gray-900 dark:text-white">
+                    <% if(filename === 'excluded_members.json') { %> <span class="trn" data-trn="excluded_members">Excluded Members</span>
+                    <% } else if(filename === 'schedules.json') { %> <span class="trn" data-trn="schedules">Schedules</span>
+                    <% } else if(filename === 'groups.txt') { %> <span class="trn" data-trn="target_groups">Target Groups</span>
+                    <% } else if(filename === 'message.txt') { %> <span class="trn" data-trn="message_content">Message Content</span>
+                    <% } else if(filename === 'source_groups.txt') { %> <span class="trn" data-trn="source_groups">Source Groups</span>
+                    <% } else if(filename === 'target_group.txt') { %> <span class="trn" data-trn="destination_group">Dest. Group</span>
+                    <% } else { %> <%= filename %> <% } %>
+                </h1>
+                <span class="text-xs text-gray-500 dark:text-gray-400 trn" data-trn="<%= isJson ? 'type_structured' : 'type_text' %>">
+                    <%= isJson ? 'Structured Configuration' : 'Text File' %>
+                </span>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-3">
+            <button id="visual-toggle-btn" class="hidden items-center gap-2 px-3 py-2 text-sm font-medium text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/20 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors">
+                <i class="ri-layout-masonry-line"></i>
+                <span class="trn" data-trn="toggle_view">Toggle View</span>
+            </button>
+            <button id="save-btn" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-primary hover:bg-blue-600 rounded-lg shadow-sm transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="ri-save-line"></i>
+                <span class="trn" data-trn="save_changes">Save Changes</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Editor Area -->
+    <div class="flex-1 bg-white dark:bg-dark-card rounded-xl border border-gray-200 dark:border-dark-border shadow-sm overflow-hidden flex flex-col relative">
+        
+        <!-- Raw Text Editor -->
+        <textarea id="file-content" class="flex-1 w-full h-full p-4 font-mono text-sm bg-gray-50 dark:bg-[#0d1117] text-gray-800 dark:text-gray-300 border-none outline-none resize-none focus:ring-0" spellcheck="false"><%= content %></textarea>
+        
+        <!-- Visual Editor Container -->
+        <div id="visual-editor" class="hidden flex-1 w-full h-full p-4 overflow-y-auto bg-gray-50 dark:bg-dark-bg/50">
+            <!-- Injected by JS -->
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal Overlay (Tailwind) -->
+<div id="group-modal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <!-- Backdrop -->
+    <div class="fixed inset-0 bg-gray-900/75 transition-opacity opacity-0 pointer-events-none" id="modal-backdrop"></div>
+
+    <div class="fixed inset-0 z-10 overflow-y-auto">
+        <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+            <!-- Panel -->
+            <div class="relative transform overflow-hidden rounded-xl bg-white dark:bg-dark-card text-left rtl:text-right shadow-xl transition-all sm:my-8 sm:w-full sm:max-w-lg opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95 pointer-events-none" id="modal-panel">
+                
+                <div class="border-b border-gray-200 dark:border-dark-border px-4 py-3 sm:px-6 flex justify-between items-center">
+                    <h3 class="text-base font-semibold leading-6 text-gray-900 dark:text-white trn" data-trn="select_group" id="modal-title">Select Group</h3>
+                    <button type="button" class="text-gray-400 hover:text-gray-500 focus:outline-none" id="modal-close">
+                        <i class="ri-close-line text-xl"></i>
+                    </button>
+                </div>
+
+                <div class="px-4 py-4 sm:p-6">
+                    <div class="relative mb-4">
+                        <i class="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 rtl:right-3 rtl:left-auto"></i>
+                        <input type="text" id="modal-search" class="w-full pl-10 rtl:pr-10 rtl:pl-4 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-transparent outline-none text-sm transition-shadow trn-ph" placeholder="Search groups...">
+                    </div>
+                    
+                    <div id="modal-list" class="max-h-60 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
+                        <!-- Items -->
+                        <div class="text-center text-gray-500 py-4 text-sm trn" data-trn="loading_groups">Loading...</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hidden Data -->
+<script>
+    window.EDITOR_CONFIG = {
+        filename: "<%= filename %>",
+        isJson: <%= isJson %>,
+        initialContent: `<%- content.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$') %>`
+    };
+</script>
+
+<%- include('partials/footer') %>

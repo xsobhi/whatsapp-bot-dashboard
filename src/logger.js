@@ -10,6 +10,9 @@ function broadcast(type, args) {
     const message = args.map(a => (typeof a === 'object' ? JSON.stringify(a, null, 2) : String(a))).join(' ');
     const logEntry = { time: new Date().toLocaleTimeString(), type, message };
     
+    // Console Output
+    console.log(`[${type.toUpperCase()}] ${message}`);
+
     // Store in buffer
     logBuffer.push(logEntry);
     if (logBuffer.length > MAX_LOGS) logBuffer.shift();

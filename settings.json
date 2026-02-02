@@ -1,0 +1,8 @@
+{
+  "enable_broadcasts": false,
+  "enable_member_migration": false,
+  "is_headless": true,
+  "migration_schedule": "0 */6 * * *",
+  "max_daily_additions": 25,
+  "timezone": "Asia/Jerusalem"
+}

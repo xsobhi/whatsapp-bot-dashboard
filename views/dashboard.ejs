@@ -1,0 +1,127 @@
+<%- include('partials/header') %>
+
+<div class="flex flex-col h-full max-w-7xl mx-auto w-full space-y-6">
+    
+    <!-- Page Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900 dark:text-white"><%= t('dashboard_title') %></h1>
+            <p class="text-gray-500 dark:text-dark-muted text-sm mt-1"><%= t('dashboard_desc') %></p>
+        </div>
+    </div>
+
+    <!-- Stats Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- Schedules -->
+        <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl p-4 shadow-sm flex items-center gap-4">
+            <div class="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/20 flex items-center justify-center text-blue-600 dark:text-blue-400">
+                <i class="ri-calendar-event-line text-xl"></i>
+            </div>
+            <div>
+                <h3 class="text-2xl font-bold text-gray-900 dark:text-white"><%= stats.schedules %></h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400"><%= t('stats_schedules') %></p>
+            </div>
+        </div>
+
+        <!-- Groups -->
+        <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl p-4 shadow-sm flex items-center gap-4">
+            <div class="w-12 h-12 rounded-full bg-purple-100 dark:bg-purple-900/20 flex items-center justify-center text-purple-600 dark:text-purple-400">
+                <i class="ri-group-line text-xl"></i>
+            </div>
+            <div>
+                <h3 class="text-2xl font-bold text-gray-900 dark:text-white"><%= stats.groups %></h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400"><%= t('stats_groups') %></p>
+            </div>
+        </div>
+
+        <!-- Excluded -->
+        <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl p-4 shadow-sm flex items-center gap-4">
+            <div class="w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/20 flex items-center justify-center text-red-600 dark:text-red-400">
+                <i class="ri-user-forbid-line text-xl"></i>
+            </div>
+            <div>
+                <h3 class="text-2xl font-bold text-gray-900 dark:text-white"><%= stats.excluded %></h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400"><%= t('stats_excluded') %></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1 min-h-0">
+        
+        <!-- Status Panel -->
+        <div class="col-span-1 flex flex-col gap-4">
+            <div class="bg-white dark:bg-dark-card rounded-xl border border-gray-200 dark:border-dark-border shadow-sm overflow-hidden h-full flex flex-col">
+                <div class="p-4 border-b border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-slate-800/50">
+                    <h2 class="font-semibold text-gray-900 dark:text-white"><%= t('connection_status') %></h2>
+                </div>
+                
+                <div class="flex-1 p-6 flex flex-col items-center justify-center text-center" id="qr-panel">
+                    <!-- Connected State (Compact) -->
+                    <div id="logged-in-view" class="<%= (state.status === 'authenticated' || state.status === 'ready') ? 'flex' : 'hidden' %> flex-col items-center gap-4 w-full">
+                        <div class="w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/20 flex items-center justify-center ring-8 ring-green-50 dark:ring-green-900/10">
+                            <i class="ri-checkbox-circle-fill text-4xl text-green-500"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900 dark:text-white"><%= t('system_online') %></h3>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1"><%= t('bot_running') %></p>
+                        </div>
+                        <div class="w-full h-px bg-gray-100 dark:bg-gray-800 my-2"></div>
+                        <div class="flex items-center gap-2 text-xs text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-3 py-1.5 rounded-full font-medium">
+                            <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                            <%= t('connected') %>
+                        </div>
+                    </div>
+
+                    <!-- Disconnected / QR State -->
+                    <div id="qr-view" class="<%= !(state.status === 'authenticated' || state.status === 'ready') ? 'block' : 'hidden' %> w-full">
+                        <div class="mb-6">
+                            <div class="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-900/20 flex items-center justify-center mx-auto mb-3 text-amber-600">
+                                <i class="ri-qr-code-line text-3xl"></i>
+                            </div>
+                            <h4 class="font-bold text-gray-900 dark:text-white"><%= t('scan_qr') %></h4>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('qr_instruction') %></p>
+                        </div>
+                        
+                        <div class="relative mx-auto w-48 h-48 bg-white p-2 rounded-xl border border-gray-200 shadow-sm">
+                            <img id="qr-image" src="<%= state.qr || '' %>" class="<%= state.qr ? 'block' : 'hidden' %> w-full h-full object-contain">
+                            <div class="qr-placeholder absolute inset-0 flex items-center justify-center <%= state.qr ? 'hidden' : 'flex' %>">
+                                <div class="flex flex-col items-center gap-2">
+                                    <i class="ri-loader-4-line text-2xl animate-spin text-blue-500"></i>
+                                    <span class="text-xs text-gray-400"><%= t('waiting_qr') %></span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Logs Panel -->
+        <div class="col-span-1 lg:col-span-2">
+            <div class="bg-white dark:bg-dark-card rounded-xl border border-gray-200 dark:border-dark-border shadow-sm flex flex-col h-full overflow-hidden">
+                <div class="p-4 border-b border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-slate-800/50 flex justify-between items-center">
+                    <h2 class="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                        <i class="ri-terminal-box-line text-gray-400"></i> <%= t('system_logs') %>
+                    </h2>
+                    <button onclick="clearLogs()" class="text-xs px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-600 dark:text-gray-300 transition-colors flex items-center gap-1">
+                        <i class="ri-delete-bin-line"></i> <%= t('clear_logs') %>
+                    </button>
+                </div>
+                
+                <div id="logs-container" class="flex-1 overflow-y-auto p-4 font-mono text-xs space-y-1.5 bg-[#0d1117] text-gray-300 min-h-[400px]">
+                    <% logs.forEach(function(log) { %>
+                        <div class="log-entry flex items-start gap-3 pb-1 border-b border-gray-800/50 last:border-0 hover:bg-white/5 px-2 -mx-2 rounded">
+                            <span class="text-gray-500 whitespace-nowrap mt-0.5 select-none w-16 text-right"><%= log.time %></span>
+                            <span class="break-all flex-1 <%= log.type === 'error' ? 'text-red-400' : log.type === 'warn' ? 'text-yellow-400' : log.type === 'success' ? 'text-green-400' : 'text-blue-300' %>">
+                                <%= log.message %>
+                            </span>
+                        </div>
+                    <% }); %>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>

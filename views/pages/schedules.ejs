@@ -1,0 +1,50 @@
+<%- include('../partials/header') %>
+
+<div class="flex flex-col h-full max-w-5xl mx-auto w-full">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 shrink-0">
+        <div class="flex items-center gap-4">
+            <a href="/editor" class="w-8 h-8 flex items-center justify-center rounded-full border border-gray-200 dark:border-dark-border hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400 transition-colors">
+                <i class="ri-arrow-left-line rtl:rotate-180"></i>
+            </a>
+            <div>
+                <h1 class="text-xl font-bold text-gray-900 dark:text-white"><%= t('manage_schedules') %></h1>
+                <p class="text-xs text-gray-500 dark:text-gray-400"><%= t('manage_schedules_desc') %></p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-3">
+            <button id="save-btn" class="flex items-center gap-2 px-6 py-2.5 text-sm font-medium text-white bg-primary hover:bg-blue-600 rounded-lg shadow-sm transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="ri-save-line"></i>
+                <span><%= t('save_changes') %></span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Interactive Editor Area -->
+    <div class="flex-1 bg-white dark:bg-dark-card rounded-xl border border-gray-200 dark:border-dark-border shadow-sm overflow-hidden flex flex-col relative">
+        <div id="visual-editor" class="flex-1 w-full h-full p-6 overflow-y-auto bg-gray-50 dark:bg-dark-bg/50">
+            <!-- Content Injected by Script -->
+            <div class="flex items-center justify-center h-full text-gray-400">
+                <i class="ri-loader-4-line animate-spin text-2xl mr-2"></i> Loading Editor...
+            </div>
+        </div>
+        <!-- Hidden Textarea for compatibility with existing script logic -->
+        <textarea id="file-content" class="hidden"></textarea>
+    </div>
+</div>
+
+<!-- Group Selector Modal (Included once in layout or here) -->
+<%- include('../partials/group-modal') %>
+
+<script>
+    window.EDITOR_CONFIG = {
+        filename: "schedules.json",
+        isJson: true,
+        isBase64: true,
+        initialContent: "<%- Buffer.from(JSON.stringify(data || [])).toString('base64') %>"
+    };
+    window.FORCE_VISUAL = true;
+</script>
+
+<%- include('../partials/footer') %>
