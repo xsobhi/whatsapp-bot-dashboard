@@ -26,7 +26,6 @@ function init(socketIo) {
                 "--disable-dev-shm-usage",
                 "--disable-accelerated-2d-canvas",
                 "--no-first-run",
-                "--no-zygote",
             ],
         },
     });
@@ -34,7 +33,16 @@ function init(socketIo) {
     setupEvents();
     
     logger.info("Initializing WhatsApp Client...");
-    client.initialize().catch((err) => logger.error("Init Error:", err));
+    initializeClient();
+}
+
+async function initializeClient() {
+    try {
+        await client.initialize();
+    } catch (err) {
+        logger.error("Init Error (Retrying in 5s):", err);
+        setTimeout(initializeClient, 5000);
+    }
 }
 
 function getState() {
