@@ -111,7 +111,33 @@ const translations = {
         // Modal
         loading_groups: "Loading groups...",
         all_groups_wildcard: "* (All Groups)",
-        failed_load_groups: "Failed to load groups"
+        failed_load_groups: "Failed to load groups",
+        create_bot_btn: "Create New Bot",
+        manage_users: "Manage Users",
+        admin_users_title: "User Management",
+        admin_users_desc: "Manage system access and users",
+        add_user_btn: "Add New User",
+        edit_user_title: "Edit User",
+        create_user_title: "Create User",
+        role: "Role",
+        max_bots: "Max Bots",
+        created_at: "Created At",
+        actions: "Actions",
+        edit: "Edit",
+        delete: "Delete",
+        cancel: "Cancel",
+        save: "Save",
+        create: "Create",
+        update_success: "User updated successfully",
+        delete_success: "User deleted",
+        delete_confirm_user: "Are you sure you want to delete this user?",
+        password_placeholder_edit: "Leave blank to keep current password",
+
+        // No Bot Page
+        welcome_user: "Welcome, %s!",
+        no_bot_desc: "You haven't selected a bot yet. To get started, please create a new bot.",
+        create_first_bot: "Create First Bot",
+        select_bot: "Select Bot"
     },
     ar: {
         // Sidebar
@@ -225,7 +251,43 @@ const translations = {
         // Modal
         loading_groups: "جاري تحميل المجموعات...",
         all_groups_wildcard: "* (كل المجموعات)",
-        failed_load_groups: "فشل تحميل المجموعات"
+        failed_load_groups: "فشل تحميل المجموعات",
+        
+        // Login / Auth
+        login_title: "تسجيل الدخول",
+        login_desc: "قم بتسجيل الدخول لإدارة البوتات الخاصة بك",
+        username: "اسم المستخدم",
+        password: "كلمة المرور",
+        sign_in: "دخول",
+        dont_have_account: "ليس لديك حساب؟",
+        contact_admin: "تواصل مع الإدارة",
+        create_bot_btn: "إنشاء بوت جديد",
+        manage_users: "إدارة المستخدمين",
+        admin_users_title: "إدارة المستخدمين",
+        admin_users_desc: "إدارة الوصول والمستخدمين في النظام",
+        add_user_btn: "إضافة مستخدم جديد",
+        edit_user_title: "تعديل المستخدم",
+        create_user_title: "إنشاء مستخدم",
+        role: "الدور",
+        max_bots: "الحد الأقصى للبوتات",
+        created_at: "تاريخ الإنشاء",
+        actions: "إجراءات",
+        edit: "تعديل",
+        delete: "حذف",
+        cancel: "إلغاء",
+        save: "حفظ",
+        create: "إنشاء",
+        create: "إنشاء",
+        update_success: "تم تحديث المستخدم بنجاح",
+        delete_success: "تم حذف المستخدم",
+        delete_confirm_user: "هل أنت متأكد من حذف هذا المستخدم؟",
+        password_placeholder_edit: "اتركه فارغاً للاحتفاظ بكلمة المرور الحالية",
+        
+        // No Bot Page
+        welcome_user: "مرحباً، %s!",
+        no_bot_desc: "لم يتم تحديد أي بوت بعد. للبدء، يرجى إنشاء بوت جديد.",
+        create_first_bot: "إنشاء البوت الأول",
+        select_bot: "اختر بوت"
     }
 };
 

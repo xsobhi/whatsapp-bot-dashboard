@@ -1,16 +1,223 @@
 <aside class="w-64 bg-white dark:bg-dark-card border-r border-gray-200 dark:border-dark-border flex-shrink-0 flex flex-col transition-all duration-300 hidden md:flex">
-    <div class="h-16 flex items-center px-6 border-b border-gray-200 dark:border-dark-border justify-between">
-        <a href="/" class="flex items-center gap-2 text-primary font-bold text-xl tracking-tight">
-            <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                <i class="ri-whatsapp-line text-xl"></i>
+    
+    <!-- Bot Switcher (moved to top) -->
+    <div class="relative group z-20">
+        <% if (allBots && allBots.length > 0) { %>
+        <button id="bot-switcher-btn" class="w-full h-16 flex items-center px-6 border-b border-gray-200 dark:border-dark-border justify-between hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer">
+            <div class="flex items-center gap-2 text-primary font-bold text-base tracking-tight">
+                <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <i class="ri-whatsapp-line text-xl"></i>
+                </div>
+                <div class="flex flex-col items-start leading-none">
+                    <span class="text-sm text-gray-400 font-normal text-xs uppercase tracking-wider">WA System</span>
+                    <span class="truncate max-w-[120px]"><%= currentBot ? currentBot.name : t('select_bot') || 'Select Bot' %></span>
+                </div>
             </div>
-            <span>WA Sender</span>
-        </a>
+            <i class="ri-arrow-down-s-line text-gray-400 group-hover:text-primary transition-colors"></i>
+        </button>
+        <% } else { %>
+        <button onclick="openCreateBotModal()" class="w-full h-16 flex items-center px-6 border-b border-gray-200 dark:border-dark-border justify-between hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer group">
+             <div class="flex items-center gap-2 text-primary font-bold text-base tracking-tight">
+                <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                    <i class="ri-add-line text-xl"></i>
+                </div>
+                <div class="flex flex-col items-start leading-none">
+                    <span class="text-sm text-gray-400 font-normal text-xs uppercase tracking-wider">WA System</span>
+                    <span class="truncate max-w-[120px]"><%= t('create_bot_btn') %></span>
+                </div>
+            </div>
+            <i class="ri-arrow-right-s-line text-gray-400 group-hover:text-primary transition-colors"></i>
+        </button>
+        <% } %>
+
+        <!-- Dropdown -->
+        <div id="bot-dropdown" class="absolute top-16 left-0 w-full bg-white dark:bg-dark-card border-b border-r border-l border-gray-200 dark:border-dark-border shadow-xl rounded-b-xl hidden flex-col max-h-[300px] overflow-hidden">
+             <div class="overflow-y-auto custom-scrollbar max-h-[200px] p-2 space-y-1">
+                <% if (allBots) { %>
+                    <% allBots.forEach(bot => { %>
+                        <div class="flex items-center gap-1 group/item">
+                            <button onclick="switchBot('<%= bot.id %>')" class="flex-1 flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors <%= (currentBot && currentBot.id === bot.id) ? 'bg-primary/10 text-primary' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700' %>">
+                                <span class="truncate"><%= bot.name %></span>
+                                <% if (currentBot && currentBot.id === bot.id) { %> <i class="ri-check-line"></i> <% } %>
+                            </button>
+                            <button onclick="deleteBot('<%= bot.id %>', '<%= bot.name %>')" class="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors opacity-0 group-hover/item:opacity-100" title="<%= t('delete') %>">
+                                <i class="ri-delete-bin-line"></i>
+                            </button>
+                        </div>
+                    <% }); %>
+                <% } %>
+             </div>
+             <div class="p-2 border-t border-gray-200 dark:border-dark-border bg-gray-50 dark:bg-slate-800/50">
+                <button onclick="openCreateBotModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-sm font-bold text-white bg-primary hover:bg-blue-600 transition-colors">
+                    <i class="ri-add-line"></i>
+                    <span><%= t('create_bot_btn') %></span>
+                </button>
+             </div>
+        </div>
+    </div>
+    
+    <!-- Lang Toggle -->
+    <div class="px-6 py-2 flex justify-end">
         <button id="lang-toggle" class="flex items-center gap-2 px-3 py-1.5 text-xs font-bold uppercase tracking-wider bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg border border-gray-200 dark:border-slate-700 transition-all group">
             <i class="ri-translate-2 text-gray-400 group-hover:text-primary transition-colors"></i>
             <span><%= lang === 'en' ? 'English' : 'العربية' %></span>
         </button>
     </div>
+
+    <!-- Create Bot Modal -->
+    <div id="createBotModal" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true">
+        <div class="fixed inset-0 bg-gray-900/50 dark:bg-black/60 backdrop-blur-sm transition-opacity" onclick="closeCreateBotModal()"></div>
+        <div class="fixed inset-0 flex items-center justify-center p-4">
+             <div class="bg-white dark:bg-dark-card rounded-xl shadow-xl w-full max-w-sm transform transition-all border border-gray-200 dark:border-dark-border">
+                <div class="px-6 py-4 border-b border-gray-200 dark:border-dark-border flex items-center justify-between">
+                    <h3 class="text-base font-bold text-gray-900 dark:text-white"><%= t('create_bot_btn') %></h3>
+                    <button onclick="closeCreateBotModal()" class="text-gray-400 hover:text-gray-500 dark:hover:text-gray-300">
+                        <i class="ri-close-line text-2xl"></i>
+                    </button>
+                </div>
+                <div class="p-6">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 dark:text-gray-300 text-sm font-semibold mb-2">Bot Name</label>
+                        <input type="text" id="newBotName" class="w-full px-4 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary dark:text-white" placeholder="My Awesome Bot" onkeypress="if(event.key === 'Enter') confirmCreateBot()">
+                    </div>
+                    <div class="flex justify-end gap-3">
+                         <button onclick="closeCreateBotModal()" class="px-4 py-2 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-slate-800 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors font-medium text-sm">
+                            <%= t('cancel') %>
+                        </button>
+                        <button onclick="confirmCreateBot()" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 transition-colors font-medium text-sm shadow-md">
+                            <%= t('create') %>
+                        </button>
+                    </div>
+                </div>
+             </div>
+        </div>
+    </div>
+
+    <style>
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        .shake-animation {
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            border-color: #ef4444 !important; /* Red border */
+        }
+        .error-message-shake {
+            color: #ef4444;
+            font-size: 0.875rem;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+    </style>
+    <script>
+        const switcherBtn = document.getElementById('bot-switcher-btn');
+        const dropdown = document.getElementById('bot-dropdown');
+        
+        if (switcherBtn) {
+            switcherBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                dropdown.classList.toggle('hidden');
+                dropdown.classList.toggle('flex');
+            });
+            
+            document.addEventListener('click', (e) => {
+                if (!dropdown.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                    dropdown.classList.remove('flex');
+                }
+            });
+        }
+
+        async function switchBot(botId) {
+            try {
+                await fetch(`/api/bots/${botId}/switch`, { method: 'POST' });
+                window.location.reload();
+            } catch (e) { alert("Failed to switch bot"); }
+        }
+
+        // Expose global function for no-bot page
+        window.openCreateBotModal = function() {
+            const modal = document.getElementById('createBotModal');
+            if(modal) {
+                // Reset state
+                const input = document.getElementById('newBotName');
+                const modalContent = modal.querySelector('.bg-white'); // The inner card
+                input.value = '';
+                input.classList.remove('shake-animation');
+                modalContent.classList.remove('shake-animation');
+                
+                // Remove existing error msg if any
+                const existingErr = modal.querySelector('.error-message-shake');
+                if(existingErr) existingErr.remove();
+
+                modal.classList.remove('hidden');
+                setTimeout(() => input.focus(), 100);
+            }
+        }
+
+        function closeCreateBotModal() {
+            document.getElementById('createBotModal').classList.add('hidden');
+        }
+
+        async function confirmCreateBot() {
+            const nameInput = document.getElementById('newBotName');
+            const name = nameInput.value.trim();
+            const modalContent = document.querySelector('#createBotModal .bg-white');
+            
+            // cleanup previous error
+            const existingErr = document.querySelector('.error-message-shake');
+            if(existingErr) existingErr.remove();
+            modalContent.classList.remove('shake-animation');
+
+            if (!name) return;
+
+             try {
+                const res = await fetch('/api/bots', { 
+                    method: 'POST', 
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name }) 
+                });
+                const data = await res.json();
+                if(data.success) {
+                    await switchBot(data.bot.id);
+                } else {
+                    // Check if it's the limit error
+                    // backend usually returns: "Bot limit reached (X max)"
+                    if (data.error && data.error.includes("Bot limit")) {
+                        // Trigger Shake
+                        modalContent.classList.add('shake-animation');
+                        setTimeout(() => modalContent.classList.remove('shake-animation'), 500);
+                        
+                        // Show localized error message below input
+                        const errDiv = document.createElement('div');
+                        errDiv.className = 'error-message-shake';
+                        errDiv.innerText = '<%= t("bot_limit_error") %>';
+                        nameInput.parentNode.appendChild(errDiv);
+                    } else {
+                        alert(data.error); 
+                    }
+                }
+            } catch (e) { alert("Failed to create bot"); }
+        }
+
+        async function deleteBot(botId, botName) {
+            if (!confirm(`Are you sure you want to delete bot "${botName}"? This cannot be undone.`)) return;
+            
+            try {
+                const res = await fetch(`/api/bots/${botId}`, { method: 'DELETE' });
+                const data = await res.json();
+                
+                if (data.success) {
+                    window.location.href = '/';
+                } else {
+                    alert(data.error || 'Failed to delete bot');
+                }
+            } catch (e) {
+                alert('Error deleting bot: ' + e.message);
+            }
+        }
+    </script>
 
     <nav class="flex-1 p-4 space-y-6 overflow-y-auto">
         <!-- Main -->
@@ -20,12 +227,21 @@
                 <i class="ri-dashboard-line text-lg"></i>
                 <span class="font-medium"><%= t('dashboard') %></span>
             </a>
+            <% if (typeof user !== 'undefined' && user.role === 'SUPER_ADMIN') { %>
+            <a href="/admin/users" class="flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors <%= page === 'admin-users' ? 'bg-primary text-white shadow-md' : 'text-gray-600 dark:text-dark-muted hover:bg-gray-100 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white' %>">
+                <i class="ri-shield-user-line text-lg"></i>
+                <span class="font-medium"><%= t('manage_users') %></span>
+            </a>
+            <% } %>
+            <% if (typeof currentBot !== 'undefined' && currentBot) { %>
              <a href="/settings" class="flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors <%= page === 'settings' ? 'bg-primary text-white shadow-md' : 'text-gray-600 dark:text-dark-muted hover:bg-gray-100 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white' %>">
                 <i class="ri-settings-4-line text-lg"></i>
                 <span class="font-medium"><%= t('settings') %></span>
             </a>
+            <% } %>
         </div>
 
+        <% if (typeof currentBot !== 'undefined' && currentBot) { %>
         <!-- Broadcasting -->
         <div class="space-y-1">
             <p class="px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2"><%= t('menu_broadcast') %></p>
@@ -59,18 +275,23 @@
                 <span class="font-medium"><%= t('excluded_members') %></span>
             </a>
         </div>
+    <% } %>
     </nav>
 
-    <div class="p-4 border-t border-gray-200 dark:border-dark-border space-y-2">
+    <div class="p-4 border-t border-gray-200 dark:border-dark-border space-y-2 mt-auto">
+        <% if (typeof currentBot !== 'undefined' && currentBot) { %>
         <button id="restart-btn" class="flex items-center justify-center w-full gap-2 px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/10 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors">
             <i class="ri-restart-line"></i>
             <span><%= t('restart_bot') %></span>
         </button>
+        <% } %>
 
+        <% if (typeof user !== 'undefined' && user.role === 'SUPER_ADMIN') { %>
         <button id="restart-system-btn" class="flex items-center justify-center w-full gap-2 px-4 py-2 text-sm font-medium text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/10 rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors">
             <i class="ri-shut-down-line"></i>
             <span><%= t('restart_system') %></span>
         </button>
+        <% } %>
 
         <script>
             // Inline script to ensure handlers are attached
@@ -80,7 +301,7 @@
 
                 if (restartBotBtn) {
                      restartBotBtn.addEventListener('click', async () => {
-                        if (!confirm(t('restart_bot') + '?')) return;
+                        if (!confirm('<%= t('restart_bot') %>?')) return;
                         
                         const originalHtml = restartBotBtn.innerHTML;
                         restartBotBtn.disabled = true;
@@ -102,7 +323,7 @@
 
                 if (restartSystemBtn) {
                     restartSystemBtn.addEventListener('click', async () => {
-                        if (!confirm(t('restart_system') + '?')) return;
+                        if (!confirm('<%= t('restart_system') %>?')) return;
 
                         const originalHtml = restartSystemBtn.innerHTML;
                         restartSystemBtn.disabled = true;
@@ -131,6 +352,21 @@
             <i class="ri-sun-line hidden dark:block"></i>
             <span><%= t('toggle_theme') %></span>
         </button>
+
+        <!-- User Info & Logout (Moved to Bottom) -->
+        <div class="pt-2 mt-2 border-t border-gray-200 dark:border-dark-border flex items-center justify-between">
+            <a href="/profile" class="flex items-center gap-2 group hover:opacity-80 transition-opacity">
+                <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-300 flex items-center justify-center font-bold">
+                    <%= typeof user !== 'undefined' ? user.username.charAt(0).toUpperCase() : '?' %>
+                </div>
+                <div class="text-sm font-medium text-gray-700 dark:text-gray-200">
+                    <%= typeof user !== 'undefined' ? user.username : 'Guest' %>
+                </div>
+            </a>
+            <a href="/logout" title="Logout" class="text-gray-400 hover:text-red-500 transition-colors">
+                <i class="ri-logout-box-line text-lg"></i>
+            </a>
+        </div>
     </div>
 </aside>
 
@@ -138,7 +374,7 @@
 <div class="md:hidden fixed top-0 left-0 right-0 h-16 bg-white dark:bg-dark-card border-b border-gray-200 dark:border-dark-border z-50 flex items-center justify-between px-4">
     <a href="/" class="flex items-center gap-2 text-primary font-bold text-lg">
         <i class="ri-whatsapp-line text-xl"></i>
-        <span>WA Sender</span>
+        <span>WA</span>
     </a>
     <div class="flex items-center gap-3">
         <button id="mobile-lang-toggle" class="text-xs font-bold px-2 py-1 bg-gray-100 dark:bg-slate-800 rounded text-gray-600 dark:text-gray-300"><%= lang.toUpperCase() %></button>

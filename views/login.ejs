@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en" dir="<%= typeof dir !== 'undefined' ? dir : 'ltr' %>">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= typeof t !== 'undefined' ? t('login_title') : 'Login' %> - WhatsApp Bot</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@3.5.0/fonts/remixicon.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#3b82f6',
+                        dark: {
+                            bg: '#0f172a',
+                            card: '#1e293b',
+                            text: '#f8fafc',
+                            muted: '#94a3b8',
+                            border: '#334155'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Tajawal', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Tajawal', sans-serif; }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-dark-bg flex items-center justify-center min-h-screen p-4">
+    <!-- Language Toggle -->
+    <div class="absolute top-4 right-4">
+        <button id="lang-toggle" class="px-4 py-2 bg-white dark:bg-dark-card rounded-lg shadow-sm text-sm font-bold border border-gray-200 dark:border-dark-border">
+            <i class="ri-translate-2 text-lg align-middle"></i>
+            <span class="align-middle ml-1">EN/AR</span>
+        </button>
+    </div>
+
+    <div class="w-full max-w-md">
+        <!-- Logo -->
+        <div class="flex flex-col items-center justify-center mb-8">
+            <div class="w-16 h-16 bg-blue-100 dark:bg-blue-900/30 rounded-2xl flex items-center justify-center mb-4 text-blue-600 dark:text-blue-400">
+                <i class="ri-whatsapp-line text-4xl"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-900 dark:text-white">WhatsApp Bot Manager</h1>
+            <p class="text-gray-500 dark:text-dark-muted text-sm mt-1"><%= typeof t !== 'undefined' ? t('login_desc') : 'Sign in to manage your bots' %></p>
+        </div>
+
+        <div class="bg-white dark:bg-dark-card p-8 rounded-xl shadow-lg border border-gray-200 dark:border-dark-border">
+            <h2 class="text-xl font-bold mb-6 text-gray-800 dark:text-white"><%= typeof t !== 'undefined' ? t('login_title') : 'Login' %></h2>
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-gray-700 dark:text-gray-300 text-sm font-semibold mb-2"><%= typeof t !== 'undefined' ? t('username') : 'Username' %></label>
+                    <div class="relative">
+                        <i class="ri-user-line absolute <%= typeof dir === 'undefined' || dir === 'ltr' ? 'left-3' : 'right-3' %> top-1/2 -translate-y-1/2 text-gray-400"></i>
+                         <!-- Padding based on dir -->
+                        <input type="text" name="username" class="w-full <%= typeof dir === 'undefined' || dir === 'ltr' ? 'pl-10 pr-4' : 'pr-10 pl-4' %> py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:text-white transition-all text-sm" required>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-gray-700 dark:text-gray-300 text-sm font-semibold mb-2"><%= typeof t !== 'undefined' ? t('password') : 'Password' %></label>
+                    <div class="relative">
+                        <i class="ri-lock-line absolute <%= typeof dir === 'undefined' || dir === 'ltr' ? 'left-3' : 'right-3' %> top-1/2 -translate-y-1/2 text-gray-400"></i>
+                        <input type="password" name="password" class="w-full <%= typeof dir === 'undefined' || dir === 'ltr' ? 'pl-10 pr-4' : 'pr-10 pl-4' %> py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 dark:text-white transition-all text-sm" required>
+                    </div>
+                </div>
+
+                <div class="pt-2">
+                    <button type="submit" class="w-full flex justify-center items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg transition-all shadow-md hover:shadow-lg">
+                        <span><%= typeof t !== 'undefined' ? t('sign_in') : 'Sign In' %></span>
+                        <i class="<%= typeof dir === 'undefined' || dir === 'ltr' ? 'ri-arrow-right-line' : 'ri-arrow-left-line' %>"></i>
+                    </button>
+                </div>
+
+                <div id="errorMsg" class="hidden p-3 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 text-sm rounded-lg text-center font-medium"></div>
+            </form>
+        </div>
+
+        <p class="mt-8 text-center text-sm text-gray-600 dark:text-gray-400">
+            <%= typeof t !== 'undefined' ? t('dont_have_account') : "Don't have an account?" %> <a href="#" class="text-blue-600 dark:text-blue-400 hover:underline font-semibold"><%= typeof t !== 'undefined' ? t('contact_admin') : 'Contact Admin' %></a>
+        </p>
+    </div>
+
+    <script>
+        // Check system theme
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+            document.documentElement.classList.add('dark');
+        }
+        
+        // Language Toggle Logic
+        document.getElementById('lang-toggle').addEventListener('click', () => {
+            const currentLang = document.cookie.split('; ').find(row => row.startsWith('lang='))?.split('=')[1] || 'en';
+            const newLang = currentLang === 'en' ? 'ar' : 'en';
+            document.cookie = `lang=${newLang}; path=/; max-age=31536000`;
+            window.location.reload();
+        });
+
+        $('#loginForm').on('submit', async function(e) {
+            e.preventDefault();
+            const btn = $(this).find('button[type="submit"]');
+            const originalContent = btn.html();
+            
+            btn.prop('disabled', true).html('<i class="ri-loader-4-line animate-spin text-xl"></i>');
+            $('#errorMsg').addClass('hidden');
+
+            const data = {
+                username: $('input[name="username"]').val(),
+                password: $('input[name="password"]').val()
+            };
+            
+            try {
+                const res = await fetch('/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const json = await res.json();
+                
+                if (res.ok) {
+                    window.location.href = '/';
+                } else {
+                    $('#errorMsg').text(json.error || 'Login failed').removeClass('hidden');
+                }
+            } catch (err) {
+                $('#errorMsg').text('Network Error').removeClass('hidden');
+            } finally {
+                btn.prop('disabled', false).html(originalContent);
+            }
+        });
+    </script>
+</body>
+</html>

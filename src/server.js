@@ -5,78 +5,377 @@ const path = require("path");
 const config = require("./config");
 const logger = require("./logger");
 const utils = require("./utils");
-const bot = require("./bot");
+const BotManager = require("./BotManager");
 const i18n = require("./i18n");
 const multer = require("multer");
 const xlsx = require("xlsx");
 const fs = require("fs");
+const cookieParser = require("cookie-parser");
+const mongoose = require("mongoose");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
+
+// Models
+const Bot = require("./models/Bot");
+const Schedule = require("./models/Schedule");
+const ExcludedMember = require("./models/ExcludedMember");
+const User = require("./models/User");
+
+// Middleware
+const { authMiddleware, JWT_SECRET } = require("./middleware/auth");
 
 const upload = multer({ dest: path.join(__dirname, "../.gemini/tmp") });
+
+// Connect to MongoDB
+const MONGO_URI = config.MONGO_URI || process.env.MONGO_URI || 'mongodb://localhost:27017/whatsapp-bot';
+
+mongoose.connect(MONGO_URI)
+    .then(() => logger.info("system", "✅ Connected to MongoDB"))
+    .catch(err => logger.error("system", "❌ MongoDB Connection Error: " + err));
 
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-// View Engine Setup
+// View Engine
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "../views"));
 
 app.use(express.static(path.join(__dirname, "../public")));
 app.use(express.json());
-app.use(express.text()); // For raw text bodies
+app.use(express.text());
+app.use(cookieParser());
 
-// Middleware
+// Bot Manager Singleton
+const manager = new BotManager(io);
+
+// Middleware: I18n
 app.use(i18n.middleware);
 
-// --- NEW ROUTES ---
+// --- AUTH ROUTES (Public) ---
 
-// RESTART
+app.get("/login", (req, res) => {
+    if (req.cookies['auth_token']) return res.redirect('/');
+    res.render("login", { title: "Login", page: "login" });
+});
+
+app.post("/api/login", async (req, res) => {
+    try {
+        const { username, password } = req.body;
+        const user = await User.findOne({ username });
+        if (!user) return res.status(401).json({ error: "Invalid credentials" });
+
+        const match = await bcrypt.compare(password, user.password);
+        if (!match) return res.status(401).json({ error: "Invalid credentials" });
+
+        const token = jwt.sign({ userId: user._id, username: user.username, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
+        res.cookie('auth_token', token, { httpOnly: true, maxAge: 604800000 }); // 7 days
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+app.get("/logout", (req, res) => {
+    res.clearCookie('auth_token');
+    res.clearCookie('bot_id');
+    res.redirect('/login');
+});
+
+// --- PROTECTED ROUTES ---
+
+// Middleware: Verify Auth
+app.use(authMiddleware);
+
+// Middleware: Resolve Bot Context (User Scoped)
+app.use(async (req, res, next) => {
+    // 1. Try Header (API)
+    let botId = req.headers['x-bot-id'];
+    
+    // 2. Try Cookie (Browser)
+    if (!botId && req.cookies && req.cookies['bot_id']) {
+        botId = req.cookies['bot_id'];
+    }
+
+    // 3. Try Query (Optional override)
+    if (req.query.botId) botId = req.query.botId;
+
+    let bot = null;
+    if (botId) {
+        const candidateBot = manager.getBot(botId);
+        // Security: Ensure bot belongs to user (or user is admin?)
+        // For now strict ownership.
+        if (candidateBot && candidateBot.userId && candidateBot.userId.toString() === req.user.userId) {
+            bot = candidateBot;
+        }
+    }
+    
+    // Default fallback: First bot of THIS user
+    if (!bot) {
+        bot = manager.getUserDefaultBot(req.user.userId);
+    }
+
+    req.bot = bot;
+    res.locals.currentBot = bot;
+    // Only show user's bots
+    res.locals.allBots = manager.getUserBots(req.user.userId);
+    res.locals.user = req.user;
+    
+    // If we have a bot, ensure cookie is set/synced for browser continuity
+    if (bot && (!req.cookies['bot_id'] || req.cookies['bot_id'] !== bot.id)) {
+        res.cookie('bot_id', bot.id, { maxAge: 900000000 });
+    }
+
+    next();
+});
+
+// --- NEW BOT MANAGEMENT ROUTES ---
+
+// --- ADMIN ROUTES ---
+
+// --- ADMIN ROUTES ---
+
+app.get("/admin/users", async (req, res) => {
+    if (req.user.role !== 'SUPER_ADMIN') return res.status(403).send("Super Admin Access Only");
+    const users = await User.find({}, '-password'); 
+    res.render("admin-users", { title: "Manage Users", page: "admin-users", users });
+});
+
+app.get("/admin/create-user", (req, res) => {
+    if (req.user.role !== 'SUPER_ADMIN') return res.status(403).send("Super Admin Access Only");
+    res.render("register", { title: "Create User", page: "create-user" });
+});
+
+app.post("/api/register", async (req, res) => {
+    if (req.user.role !== 'SUPER_ADMIN') return res.status(403).json({ error: "Super Admin access required" });
+
+    try {
+        const { username, password, role, maxBots } = req.body;
+        if (!username || !password) return res.status(400).json({ error: "Missing fields" });
+
+        const existing = await User.findOne({ username });
+        if (existing) return res.status(400).json({ error: "Username taken" });
+
+        const hashedPassword = await bcrypt.hash(password, 10);
+        const validRole = ['user', 'admin'].includes(role) ? role : 'user';
+        const limit = maxBots ? parseInt(maxBots) : 3;
+
+        await User.create({ username, password: hashedPassword, role: validRole, maxBots: limit });
+
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+app.put("/api/users/:id", async (req, res) => {
+    if (req.user.role !== 'SUPER_ADMIN') return res.status(403).json({ error: "Super Admin access required" });
+    try {
+        const { username, password, role, maxBots } = req.body;
+        const updateData = {};
+        
+        if (username) {
+            const existing = await User.findOne({ username, _id: { $ne: req.params.id } });
+            if (existing) return res.status(400).json({ error: "Username taken" });
+            updateData.username = username;
+        }
+
+        if (password) {
+            updateData.password = await bcrypt.hash(password, 10);
+        }
+
+        if (role) {
+            updateData.role = ['user', 'admin', 'SUPER_ADMIN'].includes(role) ? role : 'user';
+        }
+
+        if (maxBots !== undefined) {
+             updateData.maxBots = parseInt(maxBots);
+        }
+
+        await User.findByIdAndUpdate(req.params.id, updateData);
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+app.delete("/api/users/:id", async (req, res) => {
+    if (req.user.role !== 'SUPER_ADMIN') return res.status(403).json({ error: "Super Admin access required" });
+    try {
+        if (req.params.id === req.user.userId) return res.status(400).json({ error: "Cannot delete yourself" });
+        await User.findByIdAndDelete(req.params.id);
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+app.post("/api/restart-system", async (req, res) => {
+    if (req.user.role !== 'SUPER_ADMIN') return res.status(403).json({ error: "Super Admin only" });
+
+    try {
+        logger.info("system", "System restart requested via Web UI");
+        res.json({ success: true, message: "System restarting..." });
+        setTimeout(() => process.exit(1), 1000);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// --- SETTINGS ROUTES (User Scoped) ---
+
+app.get("/settings", async (req, res) => {
+    try {
+        const user = await User.findById(req.user.userId);
+        const settings = user.settings || {};
+        res.render("settings", { page: "settings", title: "Settings", settings });
+    } catch (e) {
+        res.status(500).send("Error loading settings");
+    }
+});
+
+app.get("/api/settings", async (req, res) => {
+    try {
+        const user = await User.findById(req.user.userId);
+        res.json(user.settings || {});
+    } catch(e) { res.status(500).json({}); }
+});
+
+app.post("/api/settings", async (req, res) => {
+    try {
+        await User.findByIdAndUpdate(req.user.userId, { settings: req.body });
+        res.json({ success: true });
+    } catch(e) { res.status(500).json({}); }
+});
+
+// --- PROFILE ROUTES ---
+
+app.get("/profile", (req, res) => {
+    res.render("profile", { title: "My Profile", page: "profile" });
+});
+
+app.put("/api/profile", async (req, res) => {
+    try {
+        const { username, password } = req.body;
+        const updateData = {};
+        
+        if (username) {
+            const existing = await User.findOne({ username, _id: { $ne: req.user.userId } });
+            if (existing) return res.status(400).json({ error: "Username taken" });
+            updateData.username = username;
+        }
+
+        if (password) {
+            updateData.password = await bcrypt.hash(password, 10);
+        }
+
+        await User.findByIdAndUpdate(req.user.userId, updateData);
+        
+        // Update cookie if username changed (optional but good practice)
+        if (username) {
+             const token = jwt.sign({ userId: req.user.userId, username: username, role: req.user.role }, JWT_SECRET, { expiresIn: '7d' });
+             res.cookie('auth_token', token, { httpOnly: true, maxAge: 604800000 });
+        }
+
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+
+app.get("/api/bots", (req, res) => {
+    // Return only user bots
+    res.json(manager.getUserBots(req.user.userId));
+});
+
+app.post("/api/bots", async (req, res) => {
+    try {
+        const { name } = req.body;
+        if (!name) return res.status(400).json({ error: "Name required" });
+
+        // Check Max Bots Limit
+        const user = await User.findById(req.user.userId);
+        const currentCount = manager.getUserBots(req.user.userId).length;
+        if (currentCount >= (user.maxBots || 3)) {
+            return res.status(403).json({ error: `Bot limit reached (${user.maxBots || 3} max). Contact admin.` });
+        }
+
+        const newBot = await manager.createBot(name, null, req.user.userId);
+        res.json({ success: true, bot: { id: newBot.id, name: newBot.name } });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+app.post("/api/bots/:id/switch", (req, res) => {
+    const bot = manager.getBot(req.params.id);
+    if (!bot || (bot.userId && bot.userId.toString() !== req.user.userId)) {
+        return res.status(404).json({ error: "Bot not found or access denied" });
+    }
+    res.cookie('bot_id', bot.id, { maxAge: 900000000 });
+    res.json({ success: true });
+});
+
+app.delete("/api/bots/:id", async (req, res) => {
+    try {
+        const botId = req.params.id;
+        const bot = manager.getBot(botId);
+        
+        // Ownership Check
+        // If bot is loaded in memory
+        if (bot) {
+            if (bot.userId && bot.userId.toString() !== req.user.userId) {
+                return res.status(403).json({ error: "Access denied" });
+            }
+        } else {
+             // If not in memory (e.g. crash loop), check DB
+             const botDoc = await Bot.findOne({ platformId: botId });
+             if (!botDoc) return res.status(404).json({ error: "Bot not found" });
+             if (botDoc.userId.toString() !== req.user.userId) {
+                 return res.status(403).json({ error: "Access denied" });
+             }
+        }
+
+        await manager.deleteBot(botId);
+        
+        // Clear cookie if deleted bot was active
+        if (req.cookies['bot_id'] === botId) {
+            res.clearCookie('bot_id');
+        }
+        
+        res.json({ success: true });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+// --- BOT ACTION ROUTES ---
+
 app.post("/api/restart", async (req, res) => {
     try {
-        await bot.restartClient();
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        await req.bot.restartClient();
         res.json({ success: true, message: "Restart initiated" });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }
 });
 
-// RESTART SYSTEM (PM2 will pick it up)
-app.post("/api/restart-system", async (req, res) => {
-    try {
-        logger.info("system", "System restart requested via Web UI");
-        res.json({ success: true, message: "System restarting..." });
-        
-        // Give time for response to send
-        setTimeout(() => {
-            process.exit(1); 
-        }, 1000);
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
-});
-
-// BACKUP
 app.post("/api/backup", async (req, res) => {
-    try {
-        await bot.performBackup();
-        res.json({ success: true, message: "Backup started" });
-    } catch (err) {
-        res.status(500).json({ error: err.message });
-    }
+     // Backup logic needs to change for Mongo. Disabled for now or implement JSON dump.
+     return res.status(501).json({ error: "Backup not implemented for MongoDB yet" });
 });
 
-// EXPORT MEMBERS
 app.get("/api/export-members", async (req, res) => {
     try {
-        const members = await bot.getAllGroupMembers();
+        if (!req.bot) return res.status(400).send("No bot selected");
+        const members = await req.bot.getAllGroupMembers();
         if (!members.length) return res.status(404).send("No members found or bot not ready.");
 
-        // Convert to Sheet
         const ws = xlsx.utils.json_to_sheet(members);
         const wb = xlsx.utils.book_new();
         xlsx.utils.book_append_sheet(wb, ws, "Members");
-
-        // Write to buffer
         const buf = xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
 
         res.setHeader("Content-Disposition", "attachment; filename=GroupMembers.xlsx");
@@ -89,9 +388,9 @@ app.get("/api/export-members", async (req, res) => {
     }
 });
 
-// IMPORT EXCLUDED
 app.post("/api/import-excluded", upload.single("file"), async (req, res) => {
     try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
         if (!req.file) return res.status(400).json({ error: "No file uploaded" });
 
         const workbook = xlsx.readFile(req.file.path);
@@ -101,17 +400,16 @@ app.post("/api/import-excluded", upload.single("file"), async (req, res) => {
 
         let addedCount = 0;
         for (const row of rows) {
-            // Expecting columns "number" and optionally "name"
             const number = row.number || row.Number || row.Phone || row["Mobile"];
             const name = row.name || row.Name || "Imported";
             
             if (number) {
-                const success = await bot.addExcludedMember(String(number), name);
+                const success = await req.bot.addExcludedMember(String(number), name);
                 if (success) addedCount++;
             }
         }
 
-        fs.unlinkSync(req.file.path); // Cleanup
+        fs.unlinkSync(req.file.path);
         res.json({ success: true, count: addedCount });
 
     } catch (err) {
@@ -122,38 +420,34 @@ app.post("/api/import-excluded", upload.single("file"), async (req, res) => {
 
 // --- SSR ROUTES ---
 
-// 1. Dashboard (Home)
-app.get("/", (req, res) => {
-    const state = bot.getState();
-    const logs = logger.getLogs();
+app.get("/", async (req, res) => {
+    if (!req.bot) return res.render("no-bot", { title: "No Bot Selected", page: "dashboard" });
+
+    const botState = { status: req.bot.status, qr: req.bot.lastQrCode };
+    const logs = logger.getLogs().filter(l => l.message.includes(`[${req.bot.name}]`)); 
     
-    // Gather Stats
+    // Stats from DB
     let stats = {
-        schedules: 0,
+        schedules: await Schedule.countDocuments({ botId: req.bot._mongoId }),
         groups: 0,
-        excluded: 0
+        excluded: await ExcludedMember.countDocuments({ botId: req.bot._mongoId })
     };
-    try {
-        const sched = JSON.parse(utils.getFileContent(config.FILES.SCHEDULES) || "[]");
-        stats.schedules = sched.length;
-        
-        const groups = utils.getFileContent(config.FILES.GROUPS).split('\n').filter(l => l.trim()).length;
-        stats.groups = groups;
-        
-        const excl = JSON.parse(utils.getFileContent(config.FILES.EXCLUDED_MEMBERS) || "[]");
-        stats.excluded = excl.length;
-    } catch(e) {}
+    
+    // Groups are still in a text file (stored in Bot.files.groups)
+    const botDoc = await Bot.findById(req.bot._mongoId);
+    if (botDoc && botDoc.files && botDoc.files.groups) {
+        stats.groups = botDoc.files.groups.split('\n').filter(l => l.trim().length > 0).length;
+    }
 
     res.render("dashboard", { 
         page: "dashboard",
         title: "Dashboard",
-        state,
+        state: botState,
         logs,
         stats
     });
 });
 
-// 2. Editor List
 app.get("/editor", (req, res) => {
     const files = config.EDITABLE_FILES;
     res.render("editor-list", {
@@ -163,192 +457,188 @@ app.get("/editor", (req, res) => {
     });
 });
 
-// 3. Editor Edit File (Specialized)
-app.get("/editor/:filename", (req, res) => {
+app.get("/editor/:filename", async (req, res) => {
     const filename = req.params.filename;
-    if (!config.EDITABLE_FILES.includes(filename)) {
-        return res.status(404).render("error", { message: "File not found or access denied." });
+    if (!config.EDITABLE_FILES.includes(filename) || !req.bot) {
+        return res.status(404).render("error", { message: "File not found or access denied.", page: "error", title: "Error" });
     }
     
-    const content = utils.getFileContent(filename);
-    let viewData = {
-        page: "editor",
-        filename,
-        title: filename
-    };
+    // Map filename to DB field or collection
+    let content = "";
+    let data = [];
+    let isJson = filename.endsWith(".json");
+    
+    const botDoc = await Bot.findOne({ platformId: req.bot.id });
 
-    // Route to specialized views
     if (filename === 'schedules.json') {
-        try {
-            viewData.data = JSON.parse(content || "[]");
-            return res.render("pages/schedules", viewData);
-        } catch(e) { viewData.data = []; }
-        
-    } else if (filename === 'excluded_members.json') {
-        try {
-            viewData.data = JSON.parse(content || "[]");
-            return res.render("pages/excluded", viewData);
-        } catch(e) { viewData.data = []; }
+        const schedules = await Schedule.find({ botId: botDoc._id });
+        data = schedules.map(s => ({
+            _id: s._id,
+            groups: s.groups,
+            cron: s.cron,
+            enabled: s.enabled
+        }));
+        return res.render("pages/schedules", { page: "editor", filename, title: filename, data });
 
-    } else if (filename === 'groups.txt' || filename === 'source_groups.txt') {
-        viewData.data = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-        viewData.listType = filename === 'groups.txt' ? 'Target Groups' : 'Source Groups';
-        return res.render("pages/list", viewData);
+    } else if (filename === 'excluded_members.json') {
+        const excluded = await ExcludedMember.find({ botId: botDoc._id }).sort({ date: -1 }).limit(100); // Limit for performance?
+        data = excluded.map(e => ({ number: e.number, name: e.name, date: e.date }));
+        return res.render("pages/excluded", { page: "editor", filename, title: filename, data });
+
+    } else if (filename === 'groups.txt') {
+        content = botDoc.files.groups;
+        data = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        return res.render("pages/list", { page: "editor", filename, title: filename, data, listType: 'Target Groups' });
+
+    } else if (filename === 'source_groups.txt') {
+        content = botDoc.files.source_groups;
+        data = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        return res.render("pages/list", { page: "editor", filename, title: filename, data, listType: 'Source Groups' });
 
     } else if (filename === 'target_group.txt') {
+        content = botDoc.files.target_group;
         const lines = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-        viewData.currentValue = lines.length > 0 ? lines[0] : "";
-        return res.render("pages/single", viewData);
+        return res.render("pages/single", { page: "editor", filename, title: filename, currentValue: lines[0] || "" });
 
     } else if (filename === 'message.txt') {
-        viewData.content = content;
-        return res.render("pages/message", viewData);
+        content = botDoc.files.message;
+        return res.render("pages/message", { page: "editor", filename, title: filename, content });
     }
 
-    // Fallback to generic editor
-    viewData.content = content;
-    viewData.isJson = filename.endsWith(".json");
-    res.render("editor-edit", viewData);
+    res.render("editor-edit", { page: "editor", filename, title: filename, content, isJson });
 });
 
-// 4. Settings Page
-app.get("/settings", (req, res) => {
-    const fs = require('fs');
-    let settings = {};
-    try {
-        if (fs.existsSync("settings.json")) {
-            settings = JSON.parse(fs.readFileSync("settings.json", "utf8"));
-        }
-    } catch (e) {}
-    
-    res.render("settings", {
-        page: "settings",
-        title: "Settings",
-        settings
-    });
-});
-
-
-// --- API ROUTES (For Client-Side Interaction) ---
-
-// 0. Settings API
-app.get("/api/settings", (req, res) => {
-    const fs = require('fs');
-    try {
-        const s = fs.existsSync("settings.json") ? JSON.parse(fs.readFileSync("settings.json", "utf8")) : {};
-        res.json(s);
-    } catch (e) {
-        res.status(500).json({ error: "Failed to read settings" });
-    }
-});
-
-app.post("/api/settings", (req, res) => {
-    const fs = require('fs');
-    const newSettings = req.body;
-    
-    try {
-        fs.writeFileSync("settings.json", JSON.stringify(newSettings, null, 2));
-        
-        // Hot-update in-memory config for immediate effect where possible
-        config.ENABLE_MEMBER_MIGRATION = newSettings.enable_member_migration;
-        config.ENABLE_BROADCASTS = newSettings.enable_broadcasts;
-        config.MIGRATION_SCHEDULE = newSettings.migration_schedule;
-        config.MAX_DAILY_ADDITIONS = newSettings.max_daily_additions;
-        config.IS_HEADLESS = newSettings.is_headless;
-        config.TIMEZONE = newSettings.timezone || "Asia/Jerusalem";
-
-        logger.info("⚙️ Settings updated via Web UI");
-        res.json({ success: true });
-    } catch (e) {
-        logger.error("Failed to save settings", e);
-        res.status(500).json({ error: "Failed to save settings" });
-    }
-});
-
-// 1. Logs API (Initial fetch - still useful for polling or manual refresh if needed)
+// 1. Logs API
 app.get("/api/logs", (req, res) => {
-    res.json(logger.getLogs());
+    const target = req.bot ? `[${req.bot.name}]` : "";
+    const logs = logger.getLogs().filter(l => l.message.includes(target) || l.type === 'system');
+    res.json(logs);
 });
 
-// 2. Files API
+// 2. Data API (Replaces Files API)
 app.get("/api/files", (req, res) => {
     res.json(config.EDITABLE_FILES);
 });
 
-app.get("/api/files/:filename", (req, res) => {
-    const filename = req.params.filename;
-    if (!config.EDITABLE_FILES.includes(filename)) {
-        return res.status(403).json({ error: "Access denied or file not found" });
-    }
-    const content = utils.getFileContent(filename);
-    res.json({ content });
-});
+// Generic GET for content is tricky because some are arrays in DB, some are strings in DB.
+// The Editor UI expects raw content or JSON.
+// We'll stick to specialized routes above for rendering, but API calls (save) need handling.
 
-app.post("/api/files/:filename", (req, res) => {
+app.post("/api/files/:filename", async (req, res) => {
+    if (!req.bot) return res.status(403).json({ error: "Access denied" });
     const filename = req.params.filename;
-    const { content } = req.body;
-    
-    if (!config.EDITABLE_FILES.includes(filename)) {
-        return res.status(403).json({ error: "Access denied" });
-    }
-    
-    // Safety check: ensure we are writing text
-    if (filename.endsWith(".json")) {
-        try {
-            JSON.parse(content);
-        } catch (e) {
-            return res.status(400).json({ error: "Invalid JSON: " + e.message });
+    const { content } = req.body; // For text files: string. For JSON files: JSON string?
+
+    try {
+        const botDoc = await Bot.findOne({ platformId: req.bot.id });
+        
+        if (filename === 'groups.txt') {
+            botDoc.files.groups = content;
+            await botDoc.save();
+        } else if (filename === 'source_groups.txt') {
+            botDoc.files.source_groups = content;
+            await botDoc.save();
+        } else if (filename === 'target_group.txt') {
+            botDoc.files.target_group = content;
+            await botDoc.save();
+        } else if (filename === 'message.txt') {
+            botDoc.files.message = content;
+            await botDoc.save();
+        } else if (filename === 'schedules.json') {
+            // Replace all schedules? Complex.
+            // Client sends full array?
+            const scheds = JSON.parse(content);
+            // Delete old
+            await Schedule.deleteMany({ botId: botDoc._id });
+            // Insert new
+            const docs = scheds.map(s => ({
+                botId: botDoc._id,
+                groups: s.groups,
+                cron: s.cron,
+                enabled: s.enabled
+            }));
+            await Schedule.insertMany(docs);
+            // Refresh Cron
+            req.bot.setupBroadcastCron(); // Async call, don't await?
+            
+        } else if (filename === 'excluded_members.json') {
+             // Re-upload logic? Or just append?
+             // Usually editor sends FULL content.
+             // If full content, we replace.
+             const members = JSON.parse(content);
+             await ExcludedMember.deleteMany({ botId: botDoc._id });
+             const docs = members.map(m => ({
+                 botId: botDoc._id,
+                 number: m.number,
+                 name: m.name,
+                 date: m.date
+             }));
+             await ExcludedMember.insertMany(docs);
+        } else {
+             return res.status(400).json({ error: "Unknown file type" });
         }
-    }
-
-    const success = utils.saveFileContent(filename, content);
-    if (success) {
-        logger.info(`📝 File updated via Web UI: ${filename}`);
+        
+        req.bot.log(`info`, `📝 Data updated via Web UI: ${filename}`);
         res.json({ success: true });
-    } else {
-        res.status(500).json({ error: "Failed to save file" });
+
+    } catch (e) {
+        logger.error("API Save Error", e);
+        res.status(500).json({ error: e.message });
     }
 });
+
 
 // 3. WhatsApp Data API
 app.get("/api/whatsapp-groups", async (req, res) => {
-    const groups = await bot.getGroups();
+    if (!req.bot) return res.json([]);
+    const groups = await req.bot.getGroups();
     res.json(groups);
 });
 
 app.get("/api/member-info/:number", async (req, res) => {
+    if (!req.bot) return res.json({ name: "", groups: [] });
     const number = req.params.number;
-    const info = await bot.getMemberInfo(number);
+    const info = await req.bot.getMemberInfo(number);
     res.json(info);
 });
 
 // --- SOCKET.IO ---
 io.on("connection", (socket) => {
-    // Send initial logs
-    socket.emit("init", { logs: logger.getLogs() });
-
-    // Send current status/QR
-    try {
-        const state = bot.getState();
-        if (state.status === 'authenticated' || state.status === 'ready') {
-            socket.emit('status', state.status);
-        } else if (state.qr) {
-            socket.emit('qr', state.qr);
+    socket.on('join-bot', (botId) => {
+        socket.join(`bot_${botId}`);
+        const bot = manager.getBot(botId);
+        if (bot) {
+             socket.emit('status', { botId, status: bot.status, qr: bot.lastQrCode });
         }
-    } catch (e) {
-        logger.error("Error sending initial state:", e);
-    }
+    });
+    socket.emit("init", { logs: logger.getLogs() });
 });
 
 // --- STARTUP ---
 function start() {
-    // 1. Initialize Bot with IO
-    bot.init(io);
+    // 1. Initialize Bot Manager
+    manager.init();
 
     // 2. Start Web Server
-    server.listen(config.PORT, () => {
-        logger.info(`🚀 Web Interface running on http://localhost:${config.PORT}`);
-    });
+    try {
+        server.listen(config.PORT, () => {
+             logger.info("system", `🚀 Web Interface running on http://localhost:${config.PORT}`);
+        });
+    } catch (e) {
+        console.error("Server Start Error:", e);
+    }
+}
+
+// Global Error Handlers
+process.on('uncaughtException', (err) => {
+    console.error('UNCAUGHT EXCEPTION:', err);
+});
+process.on('unhandledRejection', (reason, p) => {
+    console.error('UNHANDLED REJECTION:', reason);
+});
+
+if (require.main === module) {
+    start();
 }
 
 module.exports = { start };

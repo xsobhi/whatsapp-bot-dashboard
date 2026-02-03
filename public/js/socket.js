@@ -1,5 +1,9 @@
-// --- DASHBOARD SOCKET ---
 const socket = io();
+
+// Join specific bot room
+if (window.CURRENT_BOT) {
+    socket.emit('join-bot', window.CURRENT_BOT.id);
+}
 
 const statusBadge = $('connection-status');
 const logsContainer = $('logs-container');

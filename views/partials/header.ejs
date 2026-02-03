@@ -13,6 +13,7 @@
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
+        window.CURRENT_BOT = <%- JSON.stringify(currentBot ? { id: currentBot.id, name: currentBot.name } : null) %>;
         tailwind.config = {
             darkMode: 'class',
             theme: {

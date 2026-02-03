@@ -1,0 +1,86 @@
+<%- include('partials/header') %>
+
+<div class="max-w-2xl mx-auto w-full">
+    <div class="mb-8">
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white"><%= t('profile_settings') %></h1>
+        <p class="text-gray-500 dark:text-dark-muted text-sm mt-1"><%= t('update_account_info') %></p>
+    </div>
+
+    <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl shadow-sm p-6 relative overflow-hidden">
+        <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-500 to-purple-500"></div>
+        
+        <form id="profileForm" class="space-y-6">
+            <!-- Username -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"><%= t('username') %></label>
+                <div class="relative">
+                    <i class="ri-user-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    <input type="text" name="username" value="<%= user.username %>" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-white transition-all text-sm">
+                </div>
+            </div>
+
+            <!-- Password -->
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2"><%= t('new_password') %> <span class="text-xs text-gray-400 font-normal"><%= t('leave_blank_password') %></span></label>
+                <div class="relative">
+                    <i class="ri-lock-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    <input type="password" name="password" class="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-blue-500 dark:text-white transition-all text-sm" placeholder="••••••••">
+                </div>
+            </div>
+
+            <div class="pt-4 border-t border-gray-200 dark:border-dark-border flex items-center justify-between">
+                <span id="msg" class="text-sm font-medium hidden"></span>
+                <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors shadow-sm flex items-center gap-2">
+                    <i class="ri-save-line"></i>
+                    <span><%= t('save_changes') %></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    $('#profileForm').on('submit', async function(e) {
+        e.preventDefault();
+        const btn = $(this).find('button[type="submit"]');
+        const msg = $('#msg');
+        
+        const originalContent = btn.html();
+        btn.prop('disabled', true).html('<i class="ri-loader-4-line animate-spin"></i> <%= t('saving') %>');
+        msg.addClass('hidden').removeClass('text-green-600 text-red-600');
+
+        const data = {};
+        const username = $('input[name="username"]').val();
+        const password = $('input[name="password"]').val();
+        
+        if (username && username !== '<%= user.username %>') data.username = username;
+        if (password) data.password = password;
+
+        if (Object.keys(data).length === 0) {
+            btn.prop('disabled', false).html(originalContent);
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/profile', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            
+            if (res.ok) {
+                msg.text('<%= t('profile_updated') %>').addClass('text-green-600').removeClass('hidden');
+                setTimeout(() => window.location.reload(), 1000);
+            } else {
+                const json = await res.json();
+                msg.text(json.error || '<%= t('update_failed') %>').addClass('text-red-600').removeClass('hidden');
+                btn.prop('disabled', false).html(originalContent);
+            }
+        } catch (e) {
+             msg.text('<%= t('network_error') %>').addClass('text-red-600').removeClass('hidden');
+             btn.prop('disabled', false).html(originalContent);
+        }
+    });
+</script>
+
+<%- include('partials/footer') %>
