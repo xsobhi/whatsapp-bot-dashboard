@@ -40,6 +40,21 @@ app.post("/api/restart", async (req, res) => {
     }
 });
 
+// RESTART SYSTEM (PM2 will pick it up)
+app.post("/api/restart-system", async (req, res) => {
+    try {
+        logger.info("system", "System restart requested via Web UI");
+        res.json({ success: true, message: "System restarting..." });
+        
+        // Give time for response to send
+        setTimeout(() => {
+            process.exit(1); 
+        }, 1000);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // BACKUP
 app.post("/api/backup", async (req, res) => {
     try {

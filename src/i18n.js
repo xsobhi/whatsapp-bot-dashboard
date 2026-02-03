@@ -14,6 +14,7 @@ const translations = {
         excluded_members: "Excluded Members",
         toggle_theme: "Toggle Theme",
         restart_bot: "Restart Bot",
+        restart_system: "Restart System",
         
         // Dashboard
         dashboard_title: "Dashboard",
@@ -127,6 +128,7 @@ const translations = {
         excluded_members: "الأعضاء المستبعدين",
         toggle_theme: "تغيير المظهر",
         restart_bot: "إعادة تشغيل البوت",
+        restart_system: "إعادة تشغيل النظام",
         
         // Dashboard
         dashboard_title: "لوحة التحكم",

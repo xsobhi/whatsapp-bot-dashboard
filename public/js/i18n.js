@@ -14,6 +14,7 @@ const TRANSLATIONS = {
         destination_group: "Dest. Group",
         excluded_members: "Excluded Members",
         toggle_theme: "Toggle Theme",
+        restart_system: "Restart System",
         
         // Dashboard
         dashboard_title: "Dashboard",
@@ -121,6 +122,7 @@ const TRANSLATIONS = {
         destination_group: "المجموعة الهدف",
         excluded_members: "الأعضاء المستبعدين",
         toggle_theme: "تغيير المظهر",
+        restart_system: "إعادة تشغيل النظام",
         
         // Dashboard
         dashboard_title: "لوحة التحكم",
@@ -249,7 +251,7 @@ function setLanguage(lang) {
 
 if(langToggle) {
     langToggle.onclick = () => setLanguage(currentLang === 'en' ? 'ar' : 'en');
-    langToggle.textContent = currentLang.toUpperCase();
+    // langToggle.textContent = currentLang.toUpperCase(); // Removed to preserve icon structure
 }
 if(mobLangToggle) {
     mobLangToggle.onclick = () => setLanguage(currentLang === 'en' ? 'ar' : 'en');

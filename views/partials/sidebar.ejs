@@ -1,11 +1,14 @@
 <aside class="w-64 bg-white dark:bg-dark-card border-r border-gray-200 dark:border-dark-border flex-shrink-0 flex flex-col transition-all duration-300 hidden md:flex">
     <div class="h-16 flex items-center px-6 border-b border-gray-200 dark:border-dark-border justify-between">
-        <a href="/" class="flex items-center gap-2 text-primary font-bold text-xl">
-            <i class="ri-robot-2-line text-2xl"></i>
-            <span>WA Bot</span>
+        <a href="/" class="flex items-center gap-2 text-primary font-bold text-xl tracking-tight">
+            <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
+                <i class="ri-whatsapp-line text-xl"></i>
+            </div>
+            <span>WA Sender</span>
         </a>
-        <button id="lang-toggle" class="text-xs font-bold px-2 py-1 bg-gray-100 dark:bg-slate-800 rounded text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors uppercase">
-            <%= lang.toUpperCase() %>
+        <button id="lang-toggle" class="flex items-center gap-2 px-3 py-1.5 text-xs font-bold uppercase tracking-wider bg-gray-50 dark:bg-slate-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700 rounded-lg border border-gray-200 dark:border-slate-700 transition-all group">
+            <i class="ri-translate-2 text-gray-400 group-hover:text-primary transition-colors"></i>
+            <span><%= lang === 'en' ? 'English' : 'العربية' %></span>
         </button>
     </div>
 
@@ -64,6 +67,65 @@
             <span><%= t('restart_bot') %></span>
         </button>
 
+        <button id="restart-system-btn" class="flex items-center justify-center w-full gap-2 px-4 py-2 text-sm font-medium text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-900/10 rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900/30 transition-colors">
+            <i class="ri-shut-down-line"></i>
+            <span><%= t('restart_system') %></span>
+        </button>
+
+        <script>
+            // Inline script to ensure handlers are attached
+            document.addEventListener('DOMContentLoaded', () => {
+                const restartBotBtn = document.getElementById('restart-btn');
+                const restartSystemBtn = document.getElementById('restart-system-btn');
+
+                if (restartBotBtn) {
+                     restartBotBtn.addEventListener('click', async () => {
+                        if (!confirm(t('restart_bot') + '?')) return;
+                        
+                        const originalHtml = restartBotBtn.innerHTML;
+                        restartBotBtn.disabled = true;
+                        restartBotBtn.innerHTML = '<i class="ri-loader-4-line animate-spin"></i> ...';
+
+                        try {
+                            const res = await fetch('/api/restart', { method: 'POST' });
+                            const data = await res.json();
+                            alert(data.message || 'Restart initiated');
+                            window.location.reload();
+                        } catch (e) {
+                            alert('Error: ' + e.message);
+                        } finally {
+                            restartBotBtn.disabled = false;
+                            restartBotBtn.innerHTML = originalHtml;
+                        }
+                    });
+                }
+
+                if (restartSystemBtn) {
+                    restartSystemBtn.addEventListener('click', async () => {
+                        if (!confirm(t('restart_system') + '?')) return;
+
+                        const originalHtml = restartSystemBtn.innerHTML;
+                        restartSystemBtn.disabled = true;
+                        restartSystemBtn.innerHTML = '<i class="ri-loader-4-line animate-spin"></i> ...';
+
+                        try {
+                            const res = await fetch('/api/restart-system', { method: 'POST' });
+                            const data = await res.json();
+                            alert(data.message || 'System restart initiated');
+                            // Wait a bit to let the server die
+                            setTimeout(() => {
+                                alert("System is restarting. Please wait a few seconds and refresh.");
+                                window.location.reload();
+                            }, 5000);
+                        } catch (e) {
+                            alert('Error (likely expected if server died): ' + e.message);
+                            setTimeout(() => window.location.reload(), 3000);
+                        }
+                    });
+                }
+            });
+        </script>
+
         <button id="theme-toggle" class="flex items-center justify-center w-full gap-2 px-4 py-2 text-sm font-medium text-gray-600 dark:text-dark-muted bg-gray-100 dark:bg-slate-800 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors">
             <i class="ri-moon-line dark:hidden"></i>
             <i class="ri-sun-line hidden dark:block"></i>
@@ -75,8 +137,8 @@
 <!-- Mobile Header -->
 <div class="md:hidden fixed top-0 left-0 right-0 h-16 bg-white dark:bg-dark-card border-b border-gray-200 dark:border-dark-border z-50 flex items-center justify-between px-4">
     <a href="/" class="flex items-center gap-2 text-primary font-bold text-lg">
-        <i class="ri-robot-2-line text-xl"></i>
-        <span>WA Bot</span>
+        <i class="ri-whatsapp-line text-xl"></i>
+        <span>WA Sender</span>
     </a>
     <div class="flex items-center gap-3">
         <button id="mobile-lang-toggle" class="text-xs font-bold px-2 py-1 bg-gray-100 dark:bg-slate-800 rounded text-gray-600 dark:text-gray-300"><%= lang.toUpperCase() %></button>
