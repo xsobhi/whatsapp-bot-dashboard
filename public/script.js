@@ -24,7 +24,7 @@ const create = (html) => {
 };
 
 // --- THEME ---
-const themeToggle = $('theme-toggle');
+const themeToggle = $(\'theme-toggleenius');
 const htmlEl = document.documentElement;
 const savedTheme = localStorage.getItem('theme') || 'dark';
 
@@ -54,6 +54,10 @@ const TRANSLATIONS = {
         destination_group: "Dest. Group",
         excluded_members: "Excluded Members",
         toggle_theme: "Toggle Theme",
+        restart_bot: "Restart Bot",
+        restarting: "Restarting...",
+        restart_confirm: "Are you sure you want to restart the WhatsApp client?",
+        restart_success: "Restart initiated. Please wait for the client to reinitialize.",
         
         // Dashboard
         dashboard_title: "Dashboard",
@@ -68,6 +72,10 @@ const TRANSLATIONS = {
         clear_logs: "Clear",
         connected: "Connected",
         disconnected: "Disconnected",
+        export_members: "Export All Members",
+        stats_schedules: "Active Schedules",
+        stats_groups: "Target Groups",
+        stats_excluded: "Excluded Members",
 
         // Settings
         settings_title: "System Settings",
@@ -85,8 +93,13 @@ const TRANSLATIONS = {
         timezone: "Timezone",
         timezone_desc: "Set the local time for cron schedules.",
         save_settings: "Save Settings",
+        auto_backup: "Auto-Backup",
+        backup_schedule: "Backup Schedule",
+        backup_number: "Backup Destination Number",
+        trigger_backup: "Trigger Backup Now",
+        backup_starting: "Starting...",
         
-        // Migration Schedule Presets
+        // Presets
         every_hour: "Every Hour",
         every_6_hours: "Every 6 Hours",
         every_12_hours: "Every 12 Hours",
@@ -103,6 +116,9 @@ const TRANSLATIONS = {
         saved: "Saved",
         saving: "Saving...",
         error: "Error",
+        import: "Import",
+        importing: "Importing...",
+        import_success: "Successfully imported {count} members.",
         
         // Schedules Editor
         schedule_name: "Schedule Name",
@@ -158,6 +174,10 @@ const TRANSLATIONS = {
         destination_group: "المجموعة الهدف",
         excluded_members: "الأعضاء المستبعدين",
         toggle_theme: "تغيير المظهر",
+        restart_bot: "إعادة تشغيل البوت",
+        restarting: "جاري التشغيل...",
+        restart_confirm: "هل أنت متأكد من إعادة تشغيل جلسة واتساب؟",
+        restart_success: "تم بدء إعادة التشغيل. يرجى الانتظار حتى يتم تفعيل البوت مجدداً.",
         
         // Dashboard
         dashboard_title: "لوحة التحكم",
@@ -172,6 +192,10 @@ const TRANSLATIONS = {
         clear_logs: "مسح",
         connected: "متصل",
         disconnected: "غير متصل",
+        export_members: "تصدير جميع الأعضاء",
+        stats_schedules: "الجداول النشطة",
+        stats_groups: "المجموعات المستهدفة",
+        stats_excluded: "الأعضاء المستبعدين",
 
         // Settings
         settings_title: "إعدادات النظام",
@@ -189,8 +213,13 @@ const TRANSLATIONS = {
         timezone: "المنطقة الزمنية",
         timezone_desc: "ضبط الوقت المحلي للجداول الزمنية.",
         save_settings: "حفظ الإعدادات",
+        auto_backup: "النسخ الاحتياطي التلقائي",
+        backup_schedule: "جدول النسخ الاحتياطي",
+        backup_number: "رقم استقبال النسخة",
+        trigger_backup: "بدء النسخ الآن",
+        backup_starting: "جاري البدء...",
 
-        // Migration Schedule Presets
+        // Presets
         every_hour: "كل ساعة",
         every_6_hours: "كل 6 ساعات",
         every_12_hours: "كل 12 ساعة",
@@ -207,6 +236,9 @@ const TRANSLATIONS = {
         saved: "تم الحفظ",
         saving: "جاري الحفظ...",
         error: "خطأ",
+        import: "استيراد",
+        importing: "جاري الاستيراد...",
+        import_success: "تم استيراد {count} عضو بنجاح.",
 
         // Schedules Editor
         schedule_name: "اسم الجدول",
@@ -228,13 +260,13 @@ const TRANSLATIONS = {
         sync: "تحديث",
         remove_member_confirm: "حذف هذا العضو؟",
         no_members_found: "لا يوجد أعضاء. أضف واحداً!",
-
+        
         // Simple List / Single Input
         from_whatsapp: "من واتساب",
         or_type_manual: "أو اكتب يدوياً...",
         add: "إضافة",
         select_group: "اختر مجموعة",
-
+        
         // Modal
         loading_groups: "جاري تحميل المجموعات...",
         all_groups_wildcard: "* (كل المجموعات)",
@@ -250,42 +282,37 @@ const TRANSLATIONS = {
     }
 };
 
-const langToggle = $('lang-toggle');
-const mobLangToggle = $('mobile-lang-toggle');
+const langToggle = $(\'lang-toggleenius');
+const mobLangToggle = $(\'mobile-lang-toggleenius');
 let currentLang = localStorage.getItem('lang') || 'en';
 
 window.t = (key) => TRANSLATIONS[currentLang][key] || key;
 
 function setLanguage(lang) {
-    // Set Cookie for SSR
-    document.cookie = `lang=${lang}; path=/; max-age=31536000`; // 1 year
-    
-    // Reload to apply SSR translations
+    document.cookie = `lang=${lang}; path=/; max-age=31536000`;
     window.location.reload();
 }
 
 if(langToggle) langToggle.onclick = () => setLanguage(currentLang === 'en' ? 'ar' : 'en');
 if(mobLangToggle) mobLangToggle.onclick = () => setLanguage(currentLang === 'en' ? 'ar' : 'en');
 
-// Note: Initial text update is now handled by SSR, so we don't need to manually update DOM on load, 
-// but we keep the client-side t() function for dynamic elements.
-
 // --- DASHBOARD ---
-const statusBadge = $('connection-status');
-const logsContainer = $('logs-container');
-const qrImage = $('qr-image');
-const loggedInView = $('logged-in-view');
-const qrView = $('qr-view');
+const statusBadge = $(\'connection-statusenius');
+const logsContainer = $(\'logs-containerenius');
+const qrImage = $(\'qr-imageenius');
+const loggedInView = $(\'logged-in-viewenius');
+const qrView = $(\'qr-viewenius');
 
 if (statusBadge) {
     socket.on('status', (status) => {
         if (status === 'authenticated' || status === 'ready') updateStatus(true);
+        else updateStatus(false);
     });
     socket.on('qr', (url) => {
         updateStatus(false);
         if (qrImage) {
             qrImage.src = url;
-            qrImage.parentElement.querySelector('div')?.classList.add('hidden');
+            qrImage.parentElement.querySelector('.qr-placeholder')?.classList.add('hidden');
             qrImage.classList.remove('hidden');
         }
     });
@@ -308,12 +335,12 @@ if (statusBadge) {
     function addLog(entry) {
         if (!logsContainer) return;
         const div = document.createElement('div');
-        div.className = 'log-entry flex items-start gap-2 pb-1 border-b border-gray-200 dark:border-gray-800/50 last:border-0';
-        let colorClass = 'text-blue-400';
-        if (entry.type === 'error') colorClass = 'text-red-500';
-        else if (entry.type === 'warn') colorClass = 'text-yellow-500';
-        else if (entry.type === 'success') colorClass = 'text-green-500';
-        div.innerHTML = `<span class="text-gray-400 text-xs whitespace-nowrap mt-0.5">[${entry.time}]</span><span class="break-all ${colorClass}">${entry.message}</span>`;
+        div.className = 'log-entry flex items-start gap-3 pb-1 border-b border-gray-800/50 last:border-0 hover:bg-white/5 px-2 -mx-2 rounded';
+        let colorClass = 'text-blue-300';
+        if (entry.type === 'error') colorClass = 'text-red-400';
+        else if (entry.type === 'warn') colorClass = 'text-yellow-400';
+        else if (entry.type === 'success') colorClass = 'text-green-400';
+        div.innerHTML = `<span class="text-gray-500 whitespace-nowrap mt-0.5 select-none w-16 text-right">${entry.time}</span><span class="break-all flex-1 ${colorClass}">${entry.message}</span>`;
         logsContainer.appendChild(div);
         logsContainer.scrollTop = logsContainer.scrollHeight;
     }
@@ -321,10 +348,10 @@ if (statusBadge) {
 }
 
 // --- MODAL ---
-const modal = $('group-modal');
-const backdrop = $('modal-backdrop');
-const panel = $('modal-panel');
-const modalList = $('modal-list');
+const modal = $(\'group-modalenius');
+const backdrop = $(\'modal-backdropenius');
+const panel = $(\'modal-panelenius');
+const modalList = $(\'modal-listenius');
 let modalCallback = null;
 
 function toggleModal(show) {
@@ -342,8 +369,8 @@ function toggleModal(show) {
     }
 }
 
-$('modal-close')?.addEventListener('click', () => toggleModal(false));
-$('modal-search')?.addEventListener('input', (e) => {
+$(\'modal-closeenius')?.addEventListener('click', () => toggleModal(false));
+$(\'modal-searchenius')?.addEventListener('input', (e) => {
     const term = e.target.value.toLowerCase();
     modalList.querySelectorAll('button').forEach(btn => {
         const txt = btn.textContent.toLowerCase();
@@ -359,13 +386,10 @@ window.openGroupSelector = async (callback) => {
     try {
         const res = await fetch('/api/whatsapp-groups');
         const groups = await res.json();
-        
         modalList.innerHTML = '';
-        
         const allBtn = create(`<button class="w-full text-left px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-700 text-primary font-bold text-sm transition-colors mb-1">${t('all_groups_wildcard')}</button>`);
         allBtn.onclick = () => { modalCallback('*'); toggleModal(false); };
         modalList.appendChild(allBtn);
-
         groups.forEach(g => {
             const btn = create(`<button class="w-full text-left px-4 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-700 dark:text-gray-200 text-sm transition-colors truncate">${g.name}</button>`);
             btn.onclick = () => { modalCallback(g.name); toggleModal(false); };
@@ -376,14 +400,12 @@ window.openGroupSelector = async (callback) => {
     }
 };
 
+// --- RENDERERS ---
 
-// --- RENDERERS (Defined before init) ---
-
-// 1. Excluded Members
 function renderExcluded(members) {
-    const visualContainer = $('visual-editor');
+    const visualContainer = $(\'visual-editorenius');
     if(!visualContainer) return;
-    visualContainer.innerHTML = ''; // Clear loading state
+    visualContainer.innerHTML = '';
 
     const wrapper = create(`<div class="space-y-4"></div>`);
     const header = create(`
@@ -398,7 +420,6 @@ function renderExcluded(members) {
         </div>
     `);
     wrapper.appendChild(header);
-
     const listContainer = create(`<div class="space-y-2"></div>`);
     wrapper.appendChild(listContainer);
     visualContainer.appendChild(wrapper);
@@ -407,10 +428,8 @@ function renderExcluded(members) {
         listContainer.innerHTML = '';
         members.forEach((mem, idx) => {
             const displayName = mem.name || mem.number || 'Unknown';
-            const searchStr = (mem.name + mem.number).toLowerCase();
-            
+            const searchStr = ((mem.name||'') + (mem.number||'')).toLowerCase();
             if (filter && !searchStr.includes(filter.toLowerCase())) return;
-
             const item = create(`
                 <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-lg overflow-hidden shadow-sm transition-all">
                     <div class="p-3 flex items-center justify-between cursor-pointer hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors" onclick="this.nextElementSibling.classList.toggle('hidden')">
@@ -431,7 +450,7 @@ function renderExcluded(members) {
                                 <label class="block text-xs font-medium text-gray-500 uppercase mb-1">${t('phone_number')}</label>
                                 <div class="flex gap-2">
                                     <input type="text" class="flex-1 bg-white dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded px-3 py-1.5 text-sm focus:border-primary outline-none member-num" value="${mem.number || ''}">
-                                    <button class="fetch-btn px-3 py-1.5 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-200 dark:hover:bg-blue-900/50 text-xs font-medium" title="${t('sync')}">
+                                    <button class="fetch-btn px-3 py-1.5 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-200 dark:hover:bg-blue-900/50 text-xs font-medium">
                                         <i class="ri-refresh-line"></i> ${t('sync')}
                                     </button>
                                 </div>
@@ -449,19 +468,11 @@ function renderExcluded(members) {
                     </div>
                 </div>
             `);
-
             const numInput = item.querySelector('.member-num');
             const nameInput = item.querySelector('.member-name');
-            numInput.oninput = (e) => mem.number = e.target.value;
-            nameInput.oninput = (e) => mem.name = e.target.value;
-            
-            item.querySelector('.del-btn').onclick = () => {
-                if(confirm(t('remove_member_confirm'))) {
-                    members.splice(idx, 1);
-                    renderItems(filter);
-                }
-            };
-
+            numInput.oninput = (e) => { mem.number = e.target.value; syncToText(); };
+            nameInput.oninput = (e) => { mem.name = e.target.value; syncToText(); };
+            item.querySelector('.del-btn').onclick = () => { if(confirm(t('remove_member_confirm'))) { members.splice(idx, 1); syncToText(); renderItems(filter); } };
             item.querySelector('.fetch-btn').onclick = async function() {
                 const btn = this;
                 const originalHTML = btn.innerHTML;
@@ -474,33 +485,24 @@ function renderExcluded(members) {
                         mem.name = info.name;
                         nameInput.value = info.name;
                         item.querySelector('h4').textContent = info.name;
-                    } else alert("No name found on WhatsApp.");
-                } catch (e) { alert("Fetch failed"); } 
-                finally {
-                    btn.innerHTML = originalHTML;
-                    btn.disabled = false;
-                }
+                        syncToText();
+                    }
+                } catch (e) {} 
+                finally { btn.innerHTML = originalHTML; btn.disabled = false; }
             };
             listContainer.appendChild(item);
         });
         if (members.length === 0) listContainer.innerHTML = `<div class="text-center text-gray-400 py-8">${t('no_members_found')}</div>`;
     }
-
-    header.querySelector('#add-member-btn').onclick = () => {
-        members.unshift({ number: '', name: '' });
-        renderItems();
-        setTimeout(() => listContainer.firstElementChild.querySelector('.hidden').classList.remove('hidden'), 50);
-    };
+    header.querySelector('#add-member-btn').onclick = () => { members.unshift({ number: '', name: '' }); syncToText(); renderItems(); setTimeout(() => listContainer.firstElementChild.querySelector('.hidden').classList.remove('hidden'), 50); };
     header.querySelector('#member-search').oninput = (e) => renderItems(e.target.value);
     renderItems();
 }
 
-// 2. Schedules
 function renderSchedules(schedules) {
-    const visualContainer = $('visual-editor');
+    const visualContainer = $(\'visual-editorenius');
     if(!visualContainer) return;
     visualContainer.innerHTML = '';
-
     const parseCron = (str) => {
         const match = str.trim().match(/^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/);
         if (match) return { type: 'time', value: `${String(match[2]).padStart(2, '0')}:${String(match[1]).padStart(2, '0')}` };
@@ -510,16 +512,13 @@ function renderSchedules(schedules) {
         const [h, m] = timeStr.split(':').map(Number);
         return `${m} ${h} * * *`;
     };
-
     const addBtn = create(`<button class="w-full py-3 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl text-gray-500 hover:border-primary hover:text-primary transition-colors flex items-center justify-center gap-2 font-medium mb-4"><i class="ri-add-line"></i> ${t('add_schedule')}</button>`);
-    addBtn.onclick = () => { schedules.push({ name: "New Schedule", cron: ["08:00 * * *"], groups: [] }); renderSchedules(schedules); };
+    addBtn.onclick = () => { schedules.push({ name: "New Schedule", cron: ["0 8 * * *"], groups: [] }); syncToText(); renderSchedules(schedules); };
     visualContainer.appendChild(addBtn);
-
     schedules.forEach((sch, idx) => {
         const item = create(`
             <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl p-5 mb-4 shadow-sm relative group transition-all hover:shadow-md">
                 <button class="absolute top-4 right-4 rtl:left-4 rtl:right-auto text-gray-400 hover:text-red-500 transition-colors p-1 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 del-btn"><i class="ri-delete-bin-line text-lg"></i></button>
-                
                 <div class="mb-5">
                     <label class="block text-xs font-bold text-gray-500 uppercase mb-1.5 tracking-wider">${t('schedule_name')}</label>
                     <div class="relative">
@@ -527,7 +526,6 @@ function renderSchedules(schedules) {
                         <input type="text" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-lg pl-10 rtl:pr-10 rtl:pl-4 pr-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all sch-name" value="${sch.name || ''}">
                     </div>
                 </div>
-
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <label class="block text-xs font-bold text-gray-500 uppercase mb-2 tracking-wider">${t('broadcast_times')}</label>
@@ -538,7 +536,7 @@ function renderSchedules(schedules) {
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-gray-500 uppercase mb-2 tracking-wider">${t('target_groups_label')}</label>
-                        <div class="bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-lg p-3 min-h-[140px] flex flex-col">
+                        <div class="bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-lg p-3 min-h-[140px] flex flex-col">
                             <div class="flex-1 flex flex-col justify-start grp-container"></div>
                             <button class="mt-2 text-xs font-medium text-primary hover:bg-blue-50 dark:hover:bg-blue-900/20 py-1.5 rounded-lg transition-colors add-grp-btn text-center border border-transparent hover:border-blue-200 dark:hover:border-blue-800">
                                 <i class="ri-group-line mr-1"></i> ${t('select_groups')}
@@ -548,11 +546,8 @@ function renderSchedules(schedules) {
                 </div>
             </div>
         `);
-
-        item.querySelector('.sch-name').oninput = (e) => sch.name = e.target.value;
-        item.querySelector('.del-btn').onclick = () => { if(confirm(t('delete_schedule_confirm'))) { schedules.splice(idx, 1); renderSchedules(schedules); } };
-
-        // Times
+        item.querySelector('.sch-name').oninput = (e) => { sch.name = e.target.value; syncToText(); };
+        item.querySelector('.del-btn').onclick = () => { if(confirm(t('delete_schedule_confirm'))) { schedules.splice(idx, 1); syncToText(); renderSchedules(schedules); } };
         const timesListEl = item.querySelector('.times-list');
         const renderTimes = () => {
             timesListEl.innerHTML = '';
@@ -567,128 +562,82 @@ function renderSchedules(schedules) {
                         <button class="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-gray-200 dark:hover:bg-slate-700 rounded transition-colors del-time-btn"><i class="ri-close-line"></i></button>
                     </div>
                 `);
-                if (parsed.type === 'time') row.querySelector('.time-inp').onchange = (e) => sch.cron[cIdx] = toCron(e.target.value);
-                else row.querySelector('.raw-inp').onchange = (e) => sch.cron[cIdx] = e.target.value;
-                row.querySelector('.del-time-btn').onclick = () => { sch.cron.splice(cIdx, 1); renderTimes(); };
+                if (parsed.type === 'time') row.querySelector('.time-inp').onchange = (e) => { sch.cron[cIdx] = toCron(e.target.value); syncToText(); };
+                else row.querySelector('.raw-inp').onchange = (e) => { sch.cron[cIdx] = e.target.value; syncToText(); };
+                row.querySelector('.del-time-btn').onclick = () => { sch.cron.splice(cIdx, 1); syncToText(); renderTimes(); };
                 timesListEl.appendChild(row);
             });
             if (!sch.cron || sch.cron.length === 0) timesListEl.innerHTML = `<div class="text-center text-gray-400 text-xs py-2 italic">${t('no_times_set')}</div>`;
         };
         renderTimes();
-        item.querySelector('.add-time-btn').onclick = () => { sch.cron = sch.cron || []; sch.cron.push("0 12 * * *"); renderTimes(); };
-
-        // Groups
+        item.querySelector('.add-time-btn').onclick = () => { sch.cron = sch.cron || []; sch.cron.push("0 12 * * *"); syncToText(); renderTimes(); };
         const tagContainer = item.querySelector('.grp-container');
         const renderTags = () => {
-            if(!sch.groups || sch.groups.length === 0) {
-                tagContainer.innerHTML = `<div class="text-center text-gray-400 text-xs py-4 italic">${t('no_groups_selected')}</div>`;
-                return;
-            }
-            tagContainer.innerHTML = `<div class="flex flex-wrap gap-1.5">${sch.groups.map((g, gi) => `
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-xs font-medium rounded-md border border-blue-100 dark:border-blue-800/30">
-                    ${g} <i class="ri-close-line cursor-pointer hover:text-red-500 transition-colors" data-idx="${gi}"></i>
-                </span>
-            `).join('')}</div>`;
-            tagContainer.querySelectorAll('.ri-close-line').forEach(el => {
-                el.onclick = () => { sch.groups.splice(el.dataset.idx, 1); renderSchedules(schedules); };
-            });
+            if(!sch.groups || sch.groups.length === 0) { tagContainer.innerHTML = `<div class="text-center text-gray-400 text-xs py-4 italic">${t('no_groups_selected')}</div>`; return; }
+            tagContainer.innerHTML = `<div class="flex flex-wrap gap-1.5">${sch.groups.map((g, gi) => `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-xs font-medium rounded-md border border-blue-100 dark:border-blue-800/30">${g} <i class="ri-close-line cursor-pointer hover:text-red-500 transition-colors" data-idx="${gi}"></i></span>`).join('')}</div>`;
+            tagContainer.querySelectorAll('.ri-close-line').forEach(el => { el.onclick = () => { sch.groups.splice(el.dataset.idx, 1); syncToText(); renderSchedules(schedules); }; });
         };
         renderTags();
-        item.querySelector('.add-grp-btn').onclick = () => window.openGroupSelector(g => { if(!sch.groups) sch.groups = []; if(!sch.groups.includes(g)) { sch.groups.push(g); renderSchedules(schedules); } });
-
+        item.querySelector('.add-grp-btn').onclick = () => window.openGroupSelector(g => { if(!sch.groups) sch.groups = []; if(!sch.groups.includes(g)) { sch.groups.push(g); syncToText(); renderSchedules(schedules); } });
         visualContainer.appendChild(item);
     });
 }
 
-// 3. Simple List
-function renderSimpleList(list, label) {
-    const visualContainer = $('visual-editor');
+function renderSimpleList(list) {
+    const visualContainer = $(\'visual-editorenius');
     if(!visualContainer) return;
     visualContainer.innerHTML = '';
-
-    const wrapper = create(`
-        <div>
-            <div class="flex gap-2 mb-4">
-                <button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 text-sm font-medium shadow-sm transition-colors" id="btn-select">
-                    <i class="ri-whatsapp-line mr-1"></i> ${t('from_whatsapp')}
-                </button>
-                <div class="flex-1 flex gap-2">
-                    <input type="text" class="flex-1 bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary" placeholder="${t('or_type_manual')}" id="inp-manual">
-                    <button class="px-4 py-2 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-slate-600 text-sm font-medium" id="btn-add">${t('add')}</button>
-                </div>
-            </div>
-            <div class="flex flex-wrap gap-2" id="tags-area"></div>
-        </div>
-    `);
+    const wrapper = create(`<div><div class="flex gap-2 mb-4"><button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 text-sm font-medium shadow-sm transition-colors" id="btn-select"><i class="ri-whatsapp-line mr-1"></i> ${t('from_whatsapp')}</button><div class="flex-1 flex gap-2"><input type="text" class="flex-1 bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary" placeholder="${t('or_type_manual')}" id="inp-manual"><button class="px-4 py-2 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-slate-600 text-sm font-medium" id="btn-add">${t('add')}</button></div></div><div class="flex flex-wrap gap-2" id="tags-area"></div></div>`);
     visualContainer.appendChild(wrapper);
-
     const area = wrapper.querySelector('#tags-area');
     const input = wrapper.querySelector('#inp-manual');
     const render = () => {
-        area.innerHTML = list.map((item, i) => `
-            <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm text-sm text-gray-700 dark:text-gray-200">
-                <span>${item}</span>
-                <button class="text-gray-400 hover:text-red-500 transition-colors" data-idx="${i}"><i class="ri-close-line"></i></button>
-            </div>
-        `).join('');
-        area.querySelectorAll('button').forEach(b => {
-            b.onclick = () => { list.splice(b.dataset.idx, 1); render(); };
-        });
+        area.innerHTML = list.map((item, i) => `<div class="inline-flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm text-sm text-gray-700 dark:text-gray-200"><span>${item}</span><button class="text-gray-400 hover:text-red-500 transition-colors" data-idx="${i}"><i class="ri-close-line"></i></button></div>`).join('');
+        area.querySelectorAll('button').forEach(b => { b.onclick = () => { list.splice(b.dataset.idx, 1); syncToText(); render(); }; });
     };
     render();
-
-    wrapper.querySelector('#btn-select').onclick = () => window.openGroupSelector(g => { if(!list.includes(g)) { list.push(g); render(); } });
-    wrapper.querySelector('#btn-add').onclick = () => { const v = input.value.trim(); if(v && !list.includes(v)) { list.push(v); input.value=''; render(); } };
+    wrapper.querySelector('#btn-select').onclick = () => window.openGroupSelector(g => { if(!list.includes(g)) { list.push(g); syncToText(); render(); } });
+    wrapper.querySelector('#btn-add').onclick = () => { const v = input.value.trim(); if(v && !list.includes(v)) { list.push(v); input.value=''; syncToText(); render(); } };
 }
 
-// 4. Single Input
-function renderSingleInput(list, label) {
-    const visualContainer = $('visual-editor');
+function renderSingleInput(list) {
+    const visualContainer = $(\'visual-editorenius');
     if(!visualContainer) return;
     visualContainer.innerHTML = '';
-
     const val = list[0] || '';
-    const wrapper = create(`
-        <div>
-            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">${t('target_groups_label')}</label>
-            <div class="flex gap-2">
-                <button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 text-sm font-medium shadow-sm transition-colors" id="btn-sel">${t('select_group')}</button>
-                <input type="text" class="flex-1 bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary" value="${val}" id="inp-single">
-            </div>
-        </div>
-    `);
+    const wrapper = create(`<div><label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">${t('target_groups_label')}</label><div class="flex gap-2"><button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 text-sm font-medium shadow-sm transition-colors" id="btn-sel">${t('select_group')}</button><input type="text" class="flex-1 bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary" value="${val}" id="inp-single"></div></div>`);
     visualContainer.appendChild(wrapper);
     const inp = wrapper.querySelector('#inp-single');
-    inp.oninput = (e) => currentData = [e.target.value];
-    wrapper.querySelector('#btn-sel').onclick = () => window.openGroupSelector(g => { inp.value = g; currentData = [g]; });
+    inp.oninput = (e) => { currentData = [e.target.value]; syncToText(); };
+    wrapper.querySelector('#btn-sel').onclick = () => window.openGroupSelector(g => { inp.value = g; currentData = [g]; syncToText(); });
 }
 
 function renderVisual(data) {
-    const visualContainer = $('visual-editor');
-    if(!visualContainer) return;
-    
-    // We get filename from global config
     const { filename } = window.EDITOR_CONFIG;
-    
     if (filename === 'schedules.json') renderSchedules(data);
     else if (filename === 'excluded_members.json') renderExcluded(data);
-    else if (filename === 'groups.txt' || filename === 'source_groups.txt') renderSimpleList(data, "Group Name");
-    else if (filename === 'target_group.txt') renderSingleInput(data, "Target Group");
+    else if (filename === 'groups.txt' || filename === 'source_groups.txt') renderSimpleList(data);
+    else if (filename === 'target_group.txt') renderSingleInput(data);
 }
-
 
 // --- EDITOR INIT ---
 let currentData = null;
 
+function syncToText() {
+    const { isJson } = window.EDITOR_CONFIG;
+    const textarea = $(\'file-contentenius');
+    if (!currentData || !textarea) return; 
+    if (isJson) textarea.value = JSON.stringify(currentData, null, 2);
+    else textarea.value = (Array.isArray(currentData) ? currentData : [currentData]).join('\n');
+}
+
 if (window.EDITOR_CONFIG) {
     const { filename, isJson, initialContent } = window.EDITOR_CONFIG;
     const forceVisual = window.FORCE_VISUAL === true;
-    
-    const textarea = $('file-content');
-    const visualContainer = $('visual-editor');
-    const toggleBtn = $('visual-toggle-btn');
-    const saveBtn = $('save-btn');
-
+    const textarea = $(\'file-contentenius');
+    const visualContainer = $(\'visual-editorenius');
+    const toggleBtn = $(\'visual-toggle-btnenius');
+    const saveBtn = $(\'save-btnenius');
     let isVisualMode = false;
 
     function syncToVisual() {
@@ -699,365 +648,66 @@ if (window.EDITOR_CONFIG) {
             return true;
         } catch (e) { return false; }
     }
-
-    function syncToText() {
-        if (!currentData && !forceVisual) return; 
-        if (isJson) {
-            textarea.value = JSON.stringify(currentData || [], null, 2);
-        } else {
-            const dataToSave = Array.isArray(currentData) ? currentData : [currentData];
-            textarea.value = dataToSave.join('\n');
-        }
-    }
-
+    
     function toggleVisualMode() {
         isVisualMode = !isVisualMode;
         if (isVisualMode) {
-            if (syncToVisual()) {
-                textarea.classList.add('hidden');
-                visualContainer.classList.remove('hidden');
-                toggleBtn.innerHTML = `<i class="ri-code-line"></i><span>${t('text_mode')}</span>`;
-            } else {
-                alert("Invalid content.");
-                isVisualMode = false;
-            }
+            if (syncToVisual()) { textarea.classList.add('hidden'); visualContainer.classList.remove('hidden'); if(toggleBtn) toggleBtn.innerHTML = `<i class="ri-code-line"></i><span>${t('text_mode')}</span>`; } 
+            else { isVisualMode = false; }
         } else {
-            syncToText();
-            textarea.classList.remove('hidden');
-            visualContainer.classList.add('hidden');
-            toggleBtn.innerHTML = `<i class="ri-layout-masonry-line"></i><span>${t('visual_mode')}</span>`;
+            syncToText(); textarea.classList.remove('hidden'); visualContainer.classList.add('hidden'); if(toggleBtn) toggleBtn.innerHTML = `<i class="ri-layout-masonry-line"></i><span>${t('visual_mode')}</span>`;
         }
     }
-
-    // Initialize
     if (forceVisual) {
-        // Init Visual Mode immediately
         isVisualMode = true;
         if(textarea) textarea.classList.add('hidden');
         if(visualContainer) visualContainer.classList.remove('hidden');
         if(toggleBtn) toggleBtn.classList.add('hidden'); 
-        
         try {
-            if (isJson) currentData = JSON.parse(initialContent);
-            else currentData = initialContent.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            if (typeof initialContent === 'string') currentData = isJson ? JSON.parse(initialContent) : initialContent.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            else currentData = initialContent;
         } catch (e) { currentData = []; }
-        
         renderVisual(currentData);
-
+        syncToText();
     } else {
-        // Legacy Mode
         const supportsVisual = filename.endsWith('.json') || ['groups.txt', 'source_groups.txt', 'target_group.txt'].includes(filename);
-        if (supportsVisual && toggleBtn) {
-            toggleBtn.classList.remove('hidden');
-            toggleBtn.classList.add('inline-flex');
-            toggleBtn.onclick = toggleVisualMode;
-        }
+        if (supportsVisual && toggleBtn) { toggleBtn.classList.remove('hidden'); toggleBtn.onclick = toggleVisualMode; }
     }
-
-    // Save
     if(saveBtn) {
         saveBtn.onclick = async () => {
-            if (isVisualMode) syncToText();
+            syncToText();
             const content = textarea.value;
             const originalHtml = saveBtn.innerHTML;
-            
             saveBtn.disabled = true;
             saveBtn.innerHTML = `<i class="ri-loader-4-line animate-spin"></i> ${t('saving')}`;
-
             try {
-                const res = await fetch(`/api/files/${filename}`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ content })
-                });
+                const res = await fetch(`/api/files/${filename}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }) });
                 const data = await res.json();
-                
                 if (data.success) {
-                    saveBtn.classList.remove('bg-primary', 'hover:bg-blue-600');
-                    saveBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+                    saveBtn.classList.replace('bg-primary', 'bg-green-600');
                     saveBtn.innerHTML = `<i class="ri-check-line"></i> ${t('saved')}`;
-                    setTimeout(() => {
-                        saveBtn.classList.add('bg-primary', 'hover:bg-blue-600');
-                        saveBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
-                        saveBtn.innerHTML = originalHtml;
-                        saveBtn.disabled = false;
-                    }, 2000);
+                    setTimeout(() => { saveBtn.classList.replace('bg-green-600', 'bg-primary'); saveBtn.innerHTML = originalHtml; saveBtn.disabled = false; }, 2000);
                 } else throw new Error(data.error);
-            } catch (e) {
-                alert("Error: " + e.message);
-                saveBtn.disabled = false;
-                saveBtn.innerHTML = originalHtml;
-            }
+            } catch (e) { alert("Error: " + e.message); saveBtn.disabled = false; saveBtn.innerHTML = originalHtml; }
         };
     }
 }
 
-    // --- RENDERERS ---
-
-    // 1. Excluded Members
-    function renderExcluded(members) {
-        const wrapper = create(`<div class="space-y-4"></div>`);
-        const header = create(`
-            <div class="flex gap-2 sticky top-0 bg-gray-50 dark:bg-dark-bg z-10 py-2">
-                <div class="relative flex-1">
-                    <i class="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 rtl:right-3 rtl:left-auto"></i>
-                    <input type="text" id="member-search" class="w-full pl-10 rtl:pr-10 rtl:pl-4 pr-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-dark-card text-sm focus:ring-2 focus:ring-primary outline-none" placeholder="${t('search_placeholder')}">
-                </div>
-                <button class="bg-primary text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors flex items-center gap-2 text-sm font-medium whitespace-nowrap" id="add-member-btn">
-                    <i class="ri-user-add-line"></i> <span class="hidden sm:inline">${t('add_member')}</span>
-                </button>
-            </div>
-        `);
-        wrapper.appendChild(header);
-
-        const listContainer = create(`<div class="space-y-2"></div>`);
-        wrapper.appendChild(listContainer);
-        visualContainer.appendChild(wrapper);
-
-        function renderItems(filter = '') {
-            listContainer.innerHTML = '';
-            members.forEach((mem, idx) => {
-                const displayName = mem.name || mem.number || 'Unknown';
-                const searchStr = (mem.name + mem.number).toLowerCase();
-                
-                if (filter && !searchStr.includes(filter.toLowerCase())) return;
-
-                const item = create(`
-                    <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-lg overflow-hidden shadow-sm transition-all">
-                        <div class="p-3 flex items-center justify-between cursor-pointer hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors" onclick="this.nextElementSibling.classList.toggle('hidden')">
-                            <div class="flex items-center gap-3 overflow-hidden">
-                                <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-primary flex-shrink-0">
-                                    <i class="ri-user-line"></i>
-                                </div>
-                                <div class="truncate">
-                                    <h4 class="font-medium text-gray-900 dark:text-gray-100 text-sm truncate">${displayName}</h4>
-                                    <p class="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">${mem.number || 'No Number'}</p>
-                                </div>
-                            </div>
-                            <i class="ri-arrow-down-s-line text-gray-400"></i>
-                        </div>
-                        <div class="hidden p-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-slate-800/20">
-                            <div class="space-y-3">
-                                <div>
-                                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">${t('phone_number')}</label>
-                                    <div class="flex gap-2">
-                                        <input type="text" class="flex-1 bg-white dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded px-3 py-1.5 text-sm focus:border-primary outline-none member-num" value="${mem.number || ''}">
-                                        <button class="fetch-btn px-3 py-1.5 bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded hover:bg-blue-200 dark:hover:bg-blue-900/50 text-xs font-medium" title="${t('sync')}">
-                                            <i class="ri-refresh-line"></i> ${t('sync')}
-                                        </button>
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-xs font-medium text-gray-500 uppercase mb-1">${t('custom_name')}</label>
-                                    <input type="text" class="w-full bg-white dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded px-3 py-1.5 text-sm focus:border-primary outline-none member-name" value="${mem.name || ''}">
-                                </div>
-                                <div class="pt-2 flex justify-end">
-                                    <button class="text-red-500 hover:text-red-600 text-sm flex items-center gap-1 del-btn">
-                                        <i class="ri-delete-bin-line"></i> ${t('remove_member')}
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                `);
-
-                const numInput = item.querySelector('.member-num');
-                const nameInput = item.querySelector('.member-name');
-                numInput.oninput = (e) => mem.number = e.target.value;
-                nameInput.oninput = (e) => mem.name = e.target.value;
-                
-                item.querySelector('.del-btn').onclick = () => {
-                    if(confirm(t('remove_member_confirm'))) {
-                        members.splice(idx, 1);
-                        renderItems(filter);
-                    }
-                };
-
-                item.querySelector('.fetch-btn').onclick = async function() {
-                    const btn = this;
-                    const originalHTML = btn.innerHTML;
-                    btn.innerHTML = '<i class="ri-loader-4-line animate-spin"></i>';
-                    btn.disabled = true;
-                    try {
-                        const res = await fetch(`/api/member-info/${mem.number}`);
-                        const info = await res.json();
-                        if (info.name) {
-                            mem.name = info.name;
-                            nameInput.value = info.name;
-                            item.querySelector('h4').textContent = info.name;
-                        } else alert("No name found on WhatsApp.");
-                    } catch (e) { alert("Fetch failed"); } 
-                    finally {
-                        btn.innerHTML = originalHTML;
-                        btn.disabled = false;
-                    }
-                };
-                listContainer.appendChild(item);
-            });
-            if (members.length === 0) listContainer.innerHTML = `<div class="text-center text-gray-400 py-8">${t('no_members_found')}</div>`;
+// --- RESTART ---
+const restartBtn = $(\'restart-btnenius');
+if(restartBtn) {
+    restartBtn.addEventListener('click', async () => {
+        if(!confirm(t('restart_confirm'))) return;
+        try {
+            restartBtn.disabled = true;
+            const original = restartBtn.innerHTML;
+            restartBtn.innerHTML = `<i class="ri-loader-4-line animate-spin"></i> ${t('restarting')}`;
+            await fetch('/api/restart', { method: 'POST' });
+            alert(t('restart_success'));
+            window.location.reload();
+        } catch(e) {
+            alert('Error: ' + e.message);
+            restartBtn.disabled = false;
         }
-
-        header.querySelector('#add-member-btn').onclick = () => {
-            members.unshift({ number: '', name: '' });
-            renderItems();
-            setTimeout(() => listContainer.firstElementChild.querySelector('.hidden').classList.remove('hidden'), 50);
-        };
-        header.querySelector('#member-search').oninput = (e) => renderItems(e.target.value);
-        renderItems();
-    }
-
-    // 2. Schedules
-    function renderSchedules(schedules) {
-        const parseCron = (str) => {
-            const match = str.trim().match(/^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/);
-            if (match) return { type: 'time', value: `${String(match[2]).padStart(2, '0')}:${String(match[1]).padStart(2, '0')}` };
-            return { type: 'raw', value: str };
-        };
-        const toCron = (timeStr) => {
-            const [h, m] = timeStr.split(':').map(Number);
-            return `${m} ${h} * * *`;
-        };
-
-        const addBtn = create(`<button class="w-full py-3 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl text-gray-500 hover:border-primary hover:text-primary transition-colors flex items-center justify-center gap-2 font-medium mb-4"><i class="ri-add-line"></i> ${t('add_schedule')}</button>`);
-        addBtn.onclick = () => { schedules.push({ name: "New Schedule", cron: ["08:00 * * *"], groups: [] }); renderSchedules(schedules); };
-        visualContainer.appendChild(addBtn);
-
-        schedules.forEach((sch, idx) => {
-            const item = create(`
-                <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl p-5 mb-4 shadow-sm relative group transition-all hover:shadow-md">
-                    <button class="absolute top-4 right-4 rtl:left-4 rtl:right-auto text-gray-400 hover:text-red-500 transition-colors p-1 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 del-btn"><i class="ri-delete-bin-line text-lg"></i></button>
-                    
-                    <div class="mb-5">
-                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1.5 tracking-wider">${t('schedule_name')}</label>
-                        <div class="relative">
-                            <i class="ri-calendar-event-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 rtl:right-3 rtl:left-auto"></i>
-                            <input type="text" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-lg pl-10 rtl:pr-10 rtl:pl-4 pr-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all sch-name" value="${sch.name || ''}">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div>
-                            <label class="block text-xs font-bold text-gray-500 uppercase mb-2 tracking-wider">${t('broadcast_times')}</label>
-                            <div class="bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-lg p-3 space-y-2 max-h-60 overflow-y-auto times-list"></div>
-                            <button class="mt-2 w-full py-2 border border-dashed border-gray-300 dark:border-gray-600 rounded-lg text-xs font-medium text-gray-500 hover:text-primary hover:border-primary transition-colors add-time-btn">
-                                <i class="ri-time-line"></i> ${t('add_time')}
-                            </button>
-                        </div>
-                        <div>
-                            <label class="block text-xs font-bold text-gray-500 uppercase mb-2 tracking-wider">${t('target_groups_label')}</label>
-                            <div class="bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-lg p-3 min-h-[140px] flex flex-col">
-                                <div class="flex-1 flex flex-col justify-start grp-container"></div>
-                                <button class="mt-2 text-xs font-medium text-primary hover:bg-blue-50 dark:hover:bg-blue-900/20 py-1.5 rounded-lg transition-colors add-grp-btn text-center border border-transparent hover:border-blue-200 dark:hover:border-blue-800">
-                                    <i class="ri-group-line mr-1"></i> ${t('select_groups')}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            `);
-
-            item.querySelector('.sch-name').oninput = (e) => sch.name = e.target.value;
-            item.querySelector('.del-btn').onclick = () => { if(confirm(t('delete_schedule_confirm'))) { schedules.splice(idx, 1); renderSchedules(schedules); } };
-
-            // Times
-            const timesListEl = item.querySelector('.times-list');
-            const renderTimes = () => {
-                timesListEl.innerHTML = '';
-                (sch.cron||[]).forEach((cronStr, cIdx) => {
-                    const parsed = parseCron(cronStr);
-                    const row = create(`
-                        <div class="flex items-center gap-2 group/time">
-                            ${parsed.type === 'time' ? 
-                                `<div class="relative flex-1"><input type="time" class="w-full bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-600 rounded px-2 py-1.5 text-sm outline-none focus:border-primary time-inp" value="${parsed.value}"></div>` : 
-                                `<input type="text" class="flex-1 bg-white dark:bg-dark-card border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 rounded px-2 py-1.5 text-xs font-mono outline-none focus:border-amber-500 raw-inp" value="${parsed.value}">`
-                            }
-                            <button class="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-gray-200 dark:hover:bg-slate-700 rounded transition-colors del-time-btn"><i class="ri-close-line"></i></button>
-                        </div>
-                    `);
-                    if (parsed.type === 'time') row.querySelector('.time-inp').onchange = (e) => sch.cron[cIdx] = toCron(e.target.value);
-                    else row.querySelector('.raw-inp').onchange = (e) => sch.cron[cIdx] = e.target.value;
-                    row.querySelector('.del-time-btn').onclick = () => { sch.cron.splice(cIdx, 1); renderTimes(); };
-                    timesListEl.appendChild(row);
-                });
-                if (!sch.cron || sch.cron.length === 0) timesListEl.innerHTML = `<div class="text-center text-gray-400 text-xs py-2 italic">${t('no_times_set')}</div>`;
-            };
-            renderTimes();
-            item.querySelector('.add-time-btn').onclick = () => { sch.cron = sch.cron || []; sch.cron.push("0 12 * * *"); renderTimes(); };
-
-            // Groups
-            const tagContainer = item.querySelector('.grp-container');
-            const renderTags = () => {
-                if(!sch.groups || sch.groups.length === 0) {
-                    tagContainer.innerHTML = `<div class="text-center text-gray-400 text-xs py-4 italic">${t('no_groups_selected')}</div>`;
-                    return;
-                }
-                tagContainer.innerHTML = `<div class="flex flex-wrap gap-1.5">${sch.groups.map((g, gi) => `
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-xs font-medium rounded-md border border-blue-100 dark:border-blue-800/30">
-                        ${g} <i class="ri-close-line cursor-pointer hover:text-red-500 transition-colors" data-idx="${gi}"></i>
-                    </span>
-                `).join('')}</div>`;
-                tagContainer.querySelectorAll('.ri-close-line').forEach(el => {
-                    el.onclick = () => { sch.groups.splice(el.dataset.idx, 1); renderSchedules(schedules); };
-                });
-            };
-            renderTags();
-            item.querySelector('.add-grp-btn').onclick = () => window.openGroupSelector(g => { if(!sch.groups) sch.groups = []; if(!sch.groups.includes(g)) { sch.groups.push(g); renderSchedules(schedules); } });
-
-            visualContainer.appendChild(item);
-        });
-    }
-
-    // 3. Simple List
-    function renderSimpleList(list, label) {
-        const wrapper = create(`
-            <div>
-                <div class="flex gap-2 mb-4">
-                    <button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 text-sm font-medium shadow-sm transition-colors" id="btn-select">
-                        <i class="ri-whatsapp-line mr-1"></i> ${t('from_whatsapp')}
-                    </button>
-                    <div class="flex-1 flex gap-2">
-                        <input type="text" class="flex-1 bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary" placeholder="${t('or_type_manual')}" id="inp-manual">
-                        <button class="px-4 py-2 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-slate-600 text-sm font-medium" id="btn-add">${t('add')}</button>
-                    </div>
-                </div>
-                <div class="flex flex-wrap gap-2" id="tags-area"></div>
-            </div>
-        `);
-        visualContainer.appendChild(wrapper);
-
-        const area = wrapper.querySelector('#tags-area');
-        const input = wrapper.querySelector('#inp-manual');
-        const render = () => {
-            area.innerHTML = list.map((item, i) => `
-                <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-700 rounded-lg shadow-sm text-sm text-gray-700 dark:text-gray-200">
-                    <span>${item}</span>
-                    <button class="text-gray-400 hover:text-red-500 transition-colors" data-idx="${i}"><i class="ri-close-line"></i></button>
-                </div>
-            `).join('');
-            area.querySelectorAll('button').forEach(b => {
-                b.onclick = () => { list.splice(b.dataset.idx, 1); render(); };
-            });
-        };
-        render();
-
-        wrapper.querySelector('#btn-select').onclick = () => window.openGroupSelector(g => { if(!list.includes(g)) { list.push(g); render(); } });
-        wrapper.querySelector('#btn-add').onclick = () => { const v = input.value.trim(); if(v && !list.includes(v)) { list.push(v); input.value=''; render(); } };
-    }
-
-    // 4. Single Input
-    function renderSingleInput(list, label) {
-        const val = list[0] || '';
-        const wrapper = create(`
-            <div>
-                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">${t('target_groups_label')}</label>
-                <div class="flex gap-2">
-                    <button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 text-sm font-medium shadow-sm transition-colors" id="btn-sel">${t('select_group')}</button>
-                    <input type="text" class="flex-1 bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary" value="${val}" id="inp-single">
-                </div>
-            </div>
-        `);
-        visualContainer.appendChild(wrapper);
-        const inp = wrapper.querySelector('#inp-single');
-        inp.oninput = (e) => currentData = [e.target.value];
-        wrapper.querySelector('#btn-sel').onclick = () => window.openGroupSelector(g => { inp.value = g; currentData = [g]; });
-    }
+    });
+}

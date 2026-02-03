@@ -1,194 +1,140 @@
-const { Client, LocalAuth } = require("whatsapp-web.js");
+const { Client, LocalAuth, MessageMedia } = require("whatsapp-web.js");
 const qrcode = require("qrcode-terminal");
-const QRCode = require("qrcode"); // For data URL
+const QRCode = require("qrcode");
 const cron = require("node-cron");
+const fs = require("fs");
+const path = require("path");
+const archiver = require("archiver");
 const config = require("./config");
 const utils = require("./utils");
 const logger = require("./logger");
 
-    let client;
+let client;
 let io;
 let lastQrCode = null;
-let currentStatus = "disconnected"; // disconnected, authenticated, ready
+let currentStatus = "disconnected";
+let isRestarting = false;
+
+const contactCache = new Map();
 
 function init(socketIo) {
     io = socketIo;
     logger.setIo(io);
-
-    client = new Client({
-        authStrategy: new LocalAuth({ clientId: "client-v2" }),
-        puppeteer: {
-            headless: config.IS_HEADLESS,
-            args: [
-                "--no-sandbox",
-                "--disable-setuid-sandbox",
-                "--disable-extensions",
-                "--disable-dev-shm-usage",
-                "--disable-accelerated-2d-canvas",
-                "--no-first-run",
-            ],
-        },
-    });
-
-    setupEvents();
-    
-    logger.info("Initializing WhatsApp Client...");
     initializeClient();
 }
 
-async function initializeClient() {
+function initializeClient() {
+    if (isRestarting) return;
+    logger.info("Initializing WhatsApp Client...");
     try {
-        await client.initialize();
+        client = new Client({
+            authStrategy: new LocalAuth({ clientId: "client-v2" }),
+            puppeteer: {
+                headless: config.IS_HEADLESS,
+                args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-extensions", "--disable-dev-shm-usage", "--disable-accelerated-2d-canvas", "--no-first-run"],
+            },
+        });
+        setupEvents();
+        client.initialize().catch(err => {
+            logger.error("Client Init Error:", err);
+            restartClient();
+        });
     } catch (err) {
-        logger.error("Init Error (Retrying in 5s):", err);
+        logger.error("Setup Error:", err);
         setTimeout(initializeClient, 5000);
     }
 }
 
-function getState() {
-    return {
-        status: currentStatus,
-        qr: lastQrCode
-    };
+async function restartClient() {
+    if (isRestarting) return;
+    isRestarting = true;
+    logger.warn("🔄 Restarting WhatsApp Client...");
+    currentStatus = "restarting";
+    if (io) io.emit('status', 'restarting');
+    try {
+        if (client) {
+            await client.destroy();
+            logger.info("✅ Session destroyed.");
+        }
+    } catch (err) { logger.error("Destroy Error:", err); }
+    client = null;
+    lastQrCode = null;
+    setTimeout(() => { isRestarting = false; initializeClient(); }, 5000);
 }
+
+function getState() { return { status: currentStatus, qr: lastQrCode }; }
 
 function setupEvents() {
     client.on("qr", async (qr) => {
-        logger.info("Scan current QR code via Web Dashboard or Terminal");
         qrcode.generate(qr, { small: true });
-
-        // Submit to Web
         try {
             const url = await QRCode.toDataURL(qr);
-            lastQrCode = url; // Store for new connections
+            lastQrCode = url;
             currentStatus = "disconnected"; 
             if (io) io.emit('qr', url);
-        } catch (err) {
-            logger.error("Error generating web QR", err);
-        }
+        } catch (err) { logger.error("QR Error", err); }
     });
-
     client.on("loading_screen", (percent, message) => {
-        logger.info("LOADING SCREEN", percent, message);
         currentStatus = "loading"; 
+        if (io) io.emit('status', 'loading');
     });
-
     client.on("authenticated", () => {
-        logger.info("AUTHENTICATED");
         currentStatus = "authenticated";
-        lastQrCode = null;
         if (io) io.emit('status', 'authenticated');
     });
-
-    client.on("auth_failure", (msg) => {
-        logger.error("AUTHENTICATION FAILURE", msg);
-        currentStatus = "disconnected";
-        lastQrCode = null;
-    });
-
     client.on("ready", () => {
-        logger.success("Client is ready!");
+        logger.success("Bot Ready!");
         currentStatus = "ready";
-        lastQrCode = null;
         if (io) io.emit('status', 'ready');
-
         setTimeout(() => {
-            if (config.IS_DEBUG) {
-                sendStartupMessage();
-            }
             setupBroadcastCron();
             setupMigrationCron();
+            setupBackupCron();
         }, 5000);
     });
+    client.on("disconnected", () => restartClient());
 }
 
-// --- BROADCAST SYSTEM ---
-async function sendStartupMessage() {
-    logger.info("Attempting to send startup notification...");
-    const groups = utils.getListFromFile(config.FILES.GROUPS);
-    if (groups.length > 0 && config.IS_DEBUG) {
-        await broadcastToGroups(groups, "🤖 Bot is now Online and Ready!");
+async function getChatsSafe() {
+    const maxRetries = 3;
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+            if (!client || !client.pupPage) throw new Error("Not ready");
+            return await client.getChats();
+        } catch (err) {
+            if (err.message.includes("detached") || err.message.includes("closed")) {
+                restartClient();
+                throw new Error("Puppeteer crashed");
+            }
+            if (attempt === maxRetries) throw err;
+            await utils.delay(2000);
+        }
     }
+}
+
+async function getContactSafe(id) {
+    if (contactCache.has(id)) return contactCache.get(id);
+    try {
+        // Fast path: check if we can get it without a heavy call
+        const contact = await client.getContactById(id);
+        const name = contact.name || contact.pushname || id.split("@")[0];
+        contactCache.set(id, name);
+        return name;
+    } catch (e) { return id.split("@")[0]; }
 }
 
 function setupBroadcastCron() {
-    logger.info("📅 Setting up Broadcast Schedules...");
-
-    if (config.DEBUG_BROADCAST) {
-        logger.warn("DEBUG_BROADCAST ACTIVE: Sending every 15 seconds...");
-        setInterval(async () => {
-            const all = utils.getListFromFile(config.FILES.GROUPS);
-            const msg = utils.getFileContent(config.FILES.MESSAGE);
-            if (all.length > 0 && msg) {
-                logger.info("📢 Debug Broadcast Trigger...");
-                await broadcastToGroups(all, msg);
-            }
-        }, 15000);
-        return;
-    }
-
     const schedules = utils.getJsonFile(config.FILES.SCHEDULES);
-    if (!schedules || !Array.isArray(schedules)) {
-        logger.error("❌ Failed to load schedules.json or invalid format.");
-        return;
-    }
-
-    // Identify groups that are explicitly targeted by specific schedules
-    const explicitlyScheduled = new Set();
-    schedules.forEach(process => {
-        if (Array.isArray(process.groups)) {
-            process.groups.forEach(g => {
-                if (g !== "*") explicitlyScheduled.add(g);
-            });
-        }
-    });
-
+    if (!schedules || !Array.isArray(schedules)) return;
     schedules.forEach((schedule) => {
-        if (schedule.enabled === false) {
-            logger.info(`🚫 Schedule "${schedule.name}" is disabled.`);
-            return;
-        }
-        const { name, cron: cronTimes, groups } = schedule;
-        if (!Array.isArray(cronTimes) || !Array.isArray(groups)) {
-            logger.warn(`⚠️ Invalid schedule format: ${name}`);
-            return;
-        }
-
-        cronTimes.forEach((time) => {
+        if (!schedule.enabled) return;
+        schedule.cron.forEach((time) => {
             cron.schedule(time, async () => {
-                logger.info(`📢 Broadcast Trigger: "${name}" (${time})...`);
-                
-                if (!config.ENABLE_BROADCASTS) {
-                    logger.info("🚫 Broadcasting disabled.");
-                    return;
-                }
-
+                if (!config.ENABLE_BROADCASTS) return;
                 const msg = utils.getFileContent(config.FILES.MESSAGE);
-                if (!msg) { 
-                    logger.info("Skipping broadcast (no message content).");
-                    return;
-                }
-
-                // Filter groups based on the schedule rules
-                // 1. Get all currently enabled groups from groups.txt
                 const allEnabledGroups = utils.getListFromFile(config.FILES.GROUPS);
-                
-                let targetGroupNames = [];
-
-                if (groups.includes("*")) {
-                    // WILDCARD: Send to all enabled groups EXCEPT those explicitly handled by other schedules
-                    targetGroupNames = allEnabledGroups.filter(g => !explicitlyScheduled.has(g));
-                } else {
-                    // EXPLICIT: Send to listed groups, provided they are in the enabled list
-                    targetGroupNames = groups.filter(g => allEnabledGroups.includes(g));
-                }
-
-                if (targetGroupNames.length > 0) {
-                    logger.info(`   -> Targeting ${targetGroupNames.length} groups for "${name}"`);
-                    await broadcastToGroups(targetGroupNames, msg);
-                } else {
-                    logger.info(`   -> No targets for "${name}" (groups might be disabled or handled elsewhere).`);
-                }
+                let targets = schedule.groups.includes("*") ? allEnabledGroups : schedule.groups.filter(g => allEnabledGroups.includes(g));
+                if (targets.length > 0 && msg) await broadcastToGroups(targets, msg);
             }, { scheduled: true, timezone: config.TIMEZONE });
         });
     });
@@ -198,262 +144,143 @@ async function broadcastToGroups(groupNamesArray, content) {
     try {
         const chats = await getChatsSafe();
         const allGroups = chats.filter((chat) => chat.isGroup);
-
         for (const targetName of groupNamesArray) {
             const targetGroup = allGroups.find((chat) => chat.name === targetName);
             if (targetGroup) {
                 await targetGroup.sendMessage(content);
-                logger.success(`✅ Message sent to: "${targetName}"`);
-            } else {
-                logger.error(`❌ Failed to find group: "${targetName}"`);
+                logger.success(`Broadcast: ${targetName}`);
             }
         }
-    } catch (error) {
-        logger.error("FATAL ERROR during broadcast:", error);
-    }
+    } catch (error) { logger.error("Broadcast Error", error); }
 }
 
-// --- MIGRATION SYSTEM ---
 function setupMigrationCron() {
-    if (config.DEBUG_MIGRATION) {
-        logger.warn("DEBUG_MIGRATION ACTIVE...");
-        setInterval(async () => {
-            logger.info("🚀 Debug Migration Trigger...");
-            await processDailyMigration();
-        }, 10000);
-        return;
-    }
-
-    logger.info(`📅 Migration Schedule: "${config.MIGRATION_SCHEDULE}"`);
-    cron.schedule(config.MIGRATION_SCHEDULE, async () => {
-        logger.info("🚀 Starting Daily Member Migration...");
-        await processDailyMigration();
-    }, { scheduled: true, timezone: config.TIMEZONE });
+    cron.schedule(config.MIGRATION_SCHEDULE, () => processDailyMigration(), { scheduled: true, timezone: config.TIMEZONE });
 }
 
 async function processDailyMigration() {
     try {
-        if (!config.ENABLE_MEMBER_MIGRATION) {
-            logger.info("🚫 Member migration disabled.");
-            return;
-        }
-
+        if (!config.ENABLE_MEMBER_MIGRATION) return;
         let state = utils.getMigrationState(config.FILES.MIGRATION_STATE);
         const today = new Date().toISOString().split("T")[0];
+        if (state.lastRun !== today) { state.dailyCount = 0; state.lastRun = today; }
+        if (state.dailyCount >= config.MAX_DAILY_ADDITIONS) return;
 
-        if (state.lastRun !== today) {
-            state.dailyCount = 0;
-            state.lastRun = today;
-            utils.saveMigrationState(config.FILES.MIGRATION_STATE, state);
-        }
-
-        if (!config.DEBUG_MIGRATION && state.dailyCount >= config.MAX_DAILY_ADDITIONS) {
-            logger.info(`⚠️ Daily limit reached. Skipping.`);
-            return;
-        }
-
-        const sourceGroupNames = utils.getListFromFile(config.FILES.SOURCE_GROUPS);
-        const targetGroupName = utils.getSingleLineFromFile(config.FILES.TARGET_GROUP);
-        
-        // Excluded members is now a JSON file array: [{ number: "...", name: "..." }]
+        const sourceNames = utils.getListFromFile(config.FILES.SOURCE_GROUPS);
+        const targetName = utils.getSingleLineFromFile(config.FILES.TARGET_GROUP);
         const excludedList = utils.getJsonFile(config.FILES.EXCLUDED_MEMBERS) || [];
-        // Flatten to just numbers for easy checking
-        const excludedNumbers = excludedList.map(e => e.number);
-
-        if (sourceGroupNames.length === 0 || !targetGroupName) {
-            logger.error("❌ Configure source/target groups properly.");
-            return;
-        }
+        const excludedNumbers = new Set(excludedList.map(e => String(e.number)));
 
         const chats = await getChatsSafe();
-        const allGroups = chats.filter((c) => c.isGroup);
-        const targetGroup = allGroups.find((c) => c.name === targetGroupName);
+        const targetGroup = chats.find(c => c.isGroup && c.name === targetName);
+        if (!targetGroup) return;
 
-        if (!targetGroup) {
-            logger.error(`❌ Target Group Not Found: "${targetGroupName}"`);
-            return;
+        let candidates = new Set();
+        for (const name of sourceNames) {
+            const group = chats.find(c => c.isGroup && c.name === name);
+            if (group) group.participants.forEach(p => { if (!p.isAdmin) candidates.add(p.id._serialized); });
         }
 
-        let aggregatedCandidates = new Set();
-        for (const sourceName of sourceGroupNames) {
-            const sourceGroup = allGroups.find((c) => c.name === sourceName);
-            if (sourceGroup) {
-                sourceGroup.participants.forEach((p) => {
-                    const isParticipantAdmin = p.isAdmin || p.isSuperAdmin;
-                    if (!isParticipantAdmin) {
-                        aggregatedCandidates.add(p.id._serialized);
-                    }
+        const targetMemberIds = new Set(targetGroup.participants.map(p => p.id._serialized));
+        const finalIds = Array.from(candidates).filter(id => {
+            const num = id.replace("@c.us", "");
+            return (num.startsWith("970") || num.startsWith("972")) && !state.processedIds.includes(id) && !targetMemberIds.has(id) && !excludedNumbers.has(num);
+        });
+
+        let added = 0;
+        let batchSize = Math.min(10, config.MAX_DAILY_ADDITIONS - state.dailyCount);
+
+        for (let i = 0; i < finalIds.length && added < batchSize; i++) {
+            const id = finalIds[i];
+            try {
+                const name = await getContactSafe(id);
+                logger.info(`Adding: ${name}`);
+                await targetGroup.addParticipants([id]);
+                state.processedIds.push(id);
+                state.dailyCount++;
+                added++;
+                utils.saveMigrationState(config.FILES.MIGRATION_STATE, state);
+                await utils.delay(config.DELAY_MIN_MS);
+            } catch (e) { state.processedIds.push(id); utils.saveMigrationState(config.FILES.MIGRATION_STATE, state); }
+        }
+    } catch (e) { logger.error("Migration Error", e); }
+}
+
+function setupBackupCron() {
+    if (!config.BACKUP_SCHEDULE || !config.BACKUP_NUMBER) return;
+    cron.schedule(config.BACKUP_SCHEDULE, () => performBackup(), { scheduled: true, timezone: config.TIMEZONE });
+}
+
+async function performBackup() {
+    if (currentStatus !== "ready") return;
+    logger.info("📦 Backup starting...");
+    const backupPath = path.join(process.cwd(), "backup.zip");
+    const output = fs.createWriteStream(backupPath);
+    const archive = archiver("zip", { zlib: { level: 9 } });
+
+    output.on("close", async () => {
+        try {
+            const media = MessageMedia.fromFilePath(backupPath);
+            let tid = config.BACKUP_NUMBER.includes("@") ? config.BACKUP_NUMBER : `${config.BACKUP_NUMBER}@c.us`;
+            await client.sendMessage(tid, media, { caption: `📦 Backup: ${new Date().toLocaleString()}` });
+            logger.success("✅ Backup sent!");
+            fs.unlinkSync(backupPath);
+        } catch (err) { logger.error("❌ Backup failed", err); }
+    });
+    archive.pipe(output);
+    config.EDITABLE_FILES.forEach(f => { if (fs.existsSync(f)) archive.file(f, { name: f }); });
+    archive.file("settings.json", { name: "settings.json" });
+    await archive.finalize();
+}
+
+async function getAllGroupMembers() {
+    try {
+        const chats = await getChatsSafe();
+        const groups = chats.filter(c => c.isGroup);
+        const members = [];
+        
+        logger.info(`📦 Exporting members from ${groups.length} groups...`);
+
+        for (const chat of groups) {
+            for (const p of chat.participants) {
+                // Optimization: Don't call getContactById for every single member during export
+                // unless we want absolute accuracy. We'll use IDs if not in cache.
+                // Or, we fetch in tiny chunks if needed.
+                const id = p.id._serialized;
+                const name = contactCache.get(id) || id.split("@")[0];
+
+                members.push({
+                    name: name,
+                    number: id.replace("@c.us", ""),
+                    group: chat.name,
+                    isAdmin: p.isAdmin || p.isSuperAdmin ? "Yes" : "No"
                 });
             }
         }
-
-        const targetMemberIds = targetGroup.participants.map((p) => p.id._serialized);
-        const myId = client.info.wid._serialized;
-
-        const finalCandidates = Array.from(aggregatedCandidates).filter((id) => {
-            const alreadyProcessed = state.processedIds.includes(id);
-            const alreadyInTarget = targetMemberIds.includes(id);
-            const isMe = id === myId;
-            const userNumber = id.replace("@c.us", "");
-            const isExcluded = excludedNumbers.some(excluded => userNumber.includes(excluded));
-            return !alreadyProcessed && !alreadyInTarget && !isMe && !isExcluded;
-        });
-
-        logger.info(`📊 Candidates: ${finalCandidates.length}`);
-        if (finalCandidates.length === 0) return;
-
-        // Determine Batch
-        const remainingSlots = config.MAX_DAILY_ADDITIONS - state.dailyCount;
-        let batchSize = Math.floor(Math.random() * (config.BATCH_MAX - config.BATCH_MIN + 1)) + config.BATCH_MIN;
-        if (batchSize > remainingSlots) batchSize = remainingSlots;
-
-        if (batchSize <= 0) {
-            logger.info("⚠️ No daily quota left.");
-            return;
-        }
-
-        // Shuffle
-        logger.info("🎲 Shuffling...");
-        for (let i = finalCandidates.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [finalCandidates[i], finalCandidates[j]] = [finalCandidates[j], finalCandidates[i]];
-        }
-
-        const batchToAdd = finalCandidates.slice(0, batchSize);
-        logger.info(`🚀 Adding batch of ${batchToAdd.length}...`);
-
-        // Refill strategy logic:
-        // If we fail to add because they are already in the group (or other non-critical reason),
-        // we should try to add someone else to meet the batch target.
-        // However, for simplicity and safety, we iterate through our candidates.
-        
-        let addedCount = 0;
-        let candidatesIndex = 0;
-
-        // Dynamic candidates list (all shuffled candidates)
-        // We will loop until we add 'batchSize' members OR run out of candidates
-        while (addedCount < batchSize && candidatesIndex < finalCandidates.length) {
-            const participantId = finalCandidates[candidatesIndex];
-            candidatesIndex++;
-
-            try {
-                // Double-Check: Is user ALREADY in target group now?
-                // (Group state might have updated or initial check was cached)
-                // We reload group participants to be sure if possible, but that's expensive.
-                // We rely on initial check + error handling.
-                
-                // Note: whatsapp-web.js addParticipants usually returns an object of status
-                // But if it throws, we catch it.
-                
-                logger.info(`   -> Attempting to add: ${participantId}`);
-                
-                // *CRITICAL*: Check if they are already in (redundant safe check logic if needed)
-                // The earlier filter did this, but let's trust that.
-                
-                const result = await targetGroup.addParticipants([participantId]);
-                // Result format: { "number@c.us": { code: 200, message: "OK" } } or similar
-                // Code 409 usually means already in group.
-                
-                // Check result if available (WPPConnect/Puppeteer variants differ)
-                // We assume success if no error thrown, or check specifically if library returns status.
-                
-                state.processedIds.push(participantId);
-                utils.saveMigrationState(config.FILES.MIGRATION_STATE, state);
-
-                logger.success(`   ✅ Added: ${participantId}`);
-                addedCount++;
-                state.dailyCount = (state.dailyCount || 0) + 1;
-                utils.saveMigrationState(config.FILES.MIGRATION_STATE, state);
-
-                let waitTime = config.DEBUG_MIGRATION ? 3000 : 
-                    Math.floor(Math.random() * (config.DELAY_MAX_MS - config.DELAY_MIN_MS + 1)) + config.DELAY_MIN_MS;
-                
-                logger.info(`   ⏳ Waiting ${Math.round(waitTime / 1000)}s...`);
-                await utils.delay(waitTime);
-
-            } catch (err) {
-                // If error suggests they are already added, we just skip and don't count it as 'added'
-                // so the loop continues to the next candidate.
-                logger.warn(`   ⚠️ Failed to add ${participantId}: ${err.message}`);
-                
-                // Mark as processed so we don't try again forever
-                state.processedIds.push(participantId);
-                utils.saveMigrationState(config.FILES.MIGRATION_STATE, state);
-                
-                // We DON'T increment addedCount, so the loop tries the next person to fulfill quota.
-                await utils.delay(5000); // Short delay on error
-            }
-        }
-        logger.success("✅ Batch completed.");
-
-    } catch (error) {
-        logger.error("FATAL ERROR in migration:", error);
-    }
+        return members;
+    } catch (err) { logger.error("Export Logic Error", err); return []; }
 }
 
-async function getChatsSafe() {
-    const maxRetries = 3;
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-        try {
-            if (!client.pupPage) throw new Error("Puppeteer not ready.");
-            return await client.getChats();
-        } catch (err) {
-            logger.warn(`⚠️ getChats attempt ${attempt} failed.`);
-            if (attempt === maxRetries) throw err;
-            await utils.delay(2000);
-        }
+async function addExcludedMember(number, name = "Imported") {
+    const list = utils.getJsonFile(config.FILES.EXCLUDED_MEMBERS) || [];
+    const normalized = number.replace(/[^0-9]/g, "");
+    if (!list.some(e => String(e.number) === normalized)) {
+        list.push({ number: normalized, name, date: new Date().toISOString() });
+        utils.saveJsonFile(config.FILES.EXCLUDED_MEMBERS, list);
+        return true;
     }
+    return false;
 }
 
-async function getGroups() {
-    try {
-        const chats = await getChatsSafe();
-        return chats
-            .filter(c => c.isGroup)
-            .map(c => ({ name: c.name, id: c.id._serialized }));
-    } catch (err) {
-        logger.error("Error fetching groups:", err);
-        return [];
-    }
-}
-
+async function getGroups() { try { const chats = await getChatsSafe(); return chats.filter(c => c.isGroup).map(c => ({ name: c.name, id: c.id._serialized })); } catch (e) { return []; } }
 async function getMemberInfo(number) {
     try {
-        if (!client || !client.info) return { name: "", groups: [] };
-        
-        // Normalize number
         let id = number.includes("@") ? number : `${number}@c.us`;
-        
-        // 1. Get Contact Info
-        let name = "";
-        try {
-            const contact = await client.getContactById(id);
-            // Use name or pushname or formatted number
-            name = contact.name || contact.pushname || contact.number; 
-        } catch (e) {
-            logger.warn(`Could not fetch contact for ${number}: ${e.message}`);
-        }
-
-        // 2. Find Groups
+        const name = await getContactSafe(id);
         const chats = await getChatsSafe();
-        const groups = [];
-        
-        for (const chat of chats) {
-            if (chat.isGroup) {
-                // Check participants
-                const isMember = chat.participants.some(p => p.id._serialized === id);
-                if (isMember) {
-                    groups.push(chat.name);
-                }
-            }
-        }
-
+        const groups = chats.filter(c => c.isGroup && c.participants.some(p => p.id._serialized === id)).map(c => c.name);
         return { name, groups };
-
-    } catch (err) {
-        logger.error("Error in getMemberInfo:", err);
-        return { name: "", groups: [] };
-    }
+    } catch (e) { return { name: "", groups: [] }; }
 }
 
-module.exports = { init, getGroups, getState, getMemberInfo };
+module.exports = { init, getGroups, getState, getMemberInfo, restartClient, getAllGroupMembers, addExcludedMember, performBackup };

@@ -13,6 +13,7 @@ const translations = {
         destination_group: "Dest. Group",
         excluded_members: "Excluded Members",
         toggle_theme: "Toggle Theme",
+        restart_bot: "Restart Bot",
         
         // Dashboard
         dashboard_title: "Dashboard",
@@ -30,6 +31,7 @@ const translations = {
         stats_schedules: "Active Schedules",
         stats_groups: "Target Groups",
         stats_excluded: "Excluded Members",
+        export_members: "Export All Members",
 
         // Settings
         settings_title: "System Settings",
@@ -47,6 +49,10 @@ const translations = {
         timezone: "Timezone",
         timezone_desc: "Set the local time for cron schedules.",
         save_settings: "Save Settings",
+        auto_backup: "Auto-Backup",
+        backup_schedule: "Backup Schedule",
+        backup_number: "Backup Destination Number",
+        trigger_backup: "Trigger Backup Now",
         
         // Migration Schedule Presets
         every_hour: "Every Hour",
@@ -120,6 +126,7 @@ const translations = {
         destination_group: "المجموعة الهدف",
         excluded_members: "الأعضاء المستبعدين",
         toggle_theme: "تغيير المظهر",
+        restart_bot: "إعادة تشغيل البوت",
         
         // Dashboard
         dashboard_title: "لوحة التحكم",
@@ -137,6 +144,7 @@ const translations = {
         stats_schedules: "الجداول النشطة",
         stats_groups: "المجموعات المستهدفة",
         stats_excluded: "الأعضاء المستبعدين",
+        export_members: "تصدير جميع الأعضاء",
 
         // Settings
         settings_title: "إعدادات النظام",
@@ -154,6 +162,10 @@ const translations = {
         timezone: "المنطقة الزمنية",
         timezone_desc: "ضبط الوقت المحلي للجداول الزمنية.",
         save_settings: "حفظ الإعدادات",
+        auto_backup: "النسخ الاحتياطي التلقائي",
+        backup_schedule: "جدول النسخ الاحتياطي",
+        backup_number: "رقم استقبال النسخة",
+        trigger_backup: "بدء النسخ الآن",
 
         // Migration Schedule Presets
         every_hour: "كل ساعة",
@@ -220,8 +232,6 @@ module.exports = {
         return (translations[lang] && translations[lang][key]) || translations['en'][key] || key;
     },
     middleware: (req, res, next) => {
-        // Simple cookie parser logic since I haven't installed cookie-parser yet
-        // and I want to avoid adding dependencies if possible, but it's cleaner to read header directly.
         let lang = 'en';
         if (req.headers.cookie) {
             const match = req.headers.cookie.match(/lang=([^;]+)/);

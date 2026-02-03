@@ -15,7 +15,6 @@
             </h3>
             
             <div class="space-y-6">
-                <!-- Broadcasts -->
                 <div class="flex items-center justify-between">
                     <div>
                         <label class="block text-sm font-medium text-gray-900 dark:text-white"><%= t('enable_broadcasts') %></label>
@@ -27,7 +26,6 @@
                     </label>
                 </div>
 
-                <!-- Migration -->
                 <div class="flex items-center justify-between">
                     <div>
                         <label class="block text-sm font-medium text-gray-900 dark:text-white"><%= t('enable_migration') %></label>
@@ -39,7 +37,6 @@
                     </label>
                 </div>
                 
-                <!-- Headless -->
                 <div class="flex items-center justify-between">
                     <div>
                         <label class="block text-sm font-medium text-gray-900 dark:text-white"><%= t('headless_mode') %></label>
@@ -51,21 +48,16 @@
                     </label>
                 </div>
 
-                <!-- Timezone -->
                 <div class="space-y-2">
                     <div>
                         <label class="block text-sm font-medium text-gray-900 dark:text-white"><%= t('timezone') %></label>
                         <p class="text-xs text-gray-500 dark:text-gray-400"><%= t('timezone_desc') %></p>
                     </div>
                     <select id="timezone" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none">
-                        <!-- Common Timezones -->
                         <option value="UTC">UTC</option>
-                        <option value="Asia/Jerusalem">Asia/Jerusalem (GMT+2/3)</option>
-                        <option value="Asia/Riyadh">Asia/Riyadh (GMT+3)</option>
-                        <option value="Asia/Dubai">Asia/Dubai (GMT+4)</option>
-                        <option value="Europe/London">Europe/London (GMT+0/1)</option>
-                        <option value="America/New_York">America/New_York (GMT-5/4)</option>
-                        <option value="America/Los_Angeles">America/Los_Angeles (GMT-8/7)</option>
+                        <option value="Asia/Jerusalem">Asia/Jerusalem</option>
+                        <option value="Asia/Riyadh">Asia/Riyadh</option>
+                        <option value="Europe/London">Europe/London</option>
                     </select>
                 </div>
             </div>
@@ -87,12 +79,38 @@
                         <option value="0 0 * * *"><%= t('daily_midnight') %></option>
                         <option value="custom"><%= t('custom_schedule') %></option>
                     </select>
-                    <input type="text" id="migration_schedule" class="w-full bg-gray-50 dark:bg-dark-bg border border-amber-300 dark:border-amber-600 text-amber-900 dark:text-amber-100 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-amber-500 outline-none font-mono hidden" value="<%= settings.migration_schedule %>" placeholder="0 */6 * * *">
+                    <input type="text" id="migration_schedule" class="w-full bg-gray-50 dark:bg-dark-bg border border-amber-300 dark:border-amber-600 rounded-lg px-3 py-2 text-sm outline-none font-mono hidden" value="<%= settings.migration_schedule %>">
                 </div>
 
                 <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('max_daily') %></label>
                     <input type="number" id="max_daily_additions" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" value="<%= settings.max_daily_additions %>">
+                </div>
+            </div>
+        </div>
+
+        <!-- Backup Config -->
+        <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl p-6 shadow-sm md:col-span-2">
+            <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+                <i class="ri-archive-line text-primary"></i> <span><%= t('auto_backup') %></span>
+            </h3>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('backup_schedule') %></label>
+                    <select id="backup_preset" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none mb-2">
+                        <option value="0 0 * * *"><%= t('daily_midnight') %></option>
+                        <option value="0 */12 * * *"><%= t('every_12_hours') %></option>
+                        <option value="0 */6 * * *"><%= t('every_6_hours') %></option>
+                        <option value="custom"><%= t('custom_schedule') %></option>
+                    </select>
+                    <input type="text" id="backup_schedule" class="w-full bg-gray-50 dark:bg-dark-bg border border-amber-300 dark:border-amber-600 rounded-lg px-3 py-2 text-sm outline-none font-mono hidden" value="<%= settings.backup_schedule || '0 0 * * *' %>">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('backup_number') %></label>
+                    <input type="text" id="backup_number" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" value="<%= settings.backup_number || '' %>" placeholder="e.g. 972591234567">
+                    <div class="mt-2 text-right">
+                         <button id="trigger-backup-btn" class="text-xs text-blue-600 dark:text-blue-400 hover:underline"><%= t('trigger_backup') %></button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -107,89 +125,63 @@
 </div>
 
 <script>
-    // Migration Schedule Logic
-    const presetSelect = document.getElementById('migration_preset');
-    const customInput = document.getElementById('migration_schedule');
-    const currentSchedule = "<%= settings.migration_schedule %>";
-    const currentTimezone = "<%= settings.timezone %>";
+    const mPreset = document.getElementById('migration_preset');
+    const mInput = document.getElementById('migration_schedule');
+    const bPreset = document.getElementById('backup_preset');
+    const bInput = document.getElementById('backup_schedule');
 
-    // Initialize timezone
-    if (currentTimezone) {
-        document.getElementById('timezone').value = currentTimezone;
+    function initPreset(preset, input) {
+        const val = input.value;
+        const exists = Array.from(preset.options).some(o => o.value === val);
+        if(exists) { preset.value = val; input.classList.add('hidden'); }
+        else { preset.value = 'custom'; input.classList.remove('hidden'); }
+        
+        preset.addEventListener('change', (e) => {
+            if(e.target.value === 'custom') { input.classList.remove('hidden'); input.focus(); }
+            else { input.classList.add('hidden'); input.value = e.target.value; }
+        });
     }
 
-    // Initialize state
-    const knownPresets = ["0 */1 * * *", "0 */6 * * *", "0 */12 * * *", "0 0 * * *"];
-    if (knownPresets.includes(currentSchedule)) {
-        presetSelect.value = currentSchedule;
-        customInput.classList.add('hidden');
-    } else {
-        presetSelect.value = "custom";
-        customInput.classList.remove('hidden');
-    }
+    initPreset(mPreset, mInput);
+    initPreset(bPreset, bInput);
 
-    presetSelect.addEventListener('change', (e) => {
-        if (e.target.value === 'custom') {
-            customInput.classList.remove('hidden');
-            customInput.value = currentSchedule; // Default to last known or clear? Keep last known safe.
-            customInput.focus();
-        } else {
-            customInput.classList.add('hidden');
-            customInput.value = e.target.value;
-        }
-    });
+    document.getElementById('timezone').value = "<%= settings.timezone %>" || "UTC";
 
-    customInput.addEventListener('input', (e) => {
-        // If user manually types a preset, maybe sync select? Optional.
-        // For now, keep it simple.
+    document.getElementById('trigger-backup-btn').addEventListener('click', async function() {
+        this.textContent = t('backup_starting');
+        try {
+            const res = await fetch('/api/backup', { method: 'POST' });
+            const d = await res.json();
+            alert(d.message || d.error);
+        } catch(e) { alert('Error'); }
+        finally { this.textContent = t('trigger_backup'); }
     });
 
     document.getElementById('save-settings-btn').addEventListener('click', async function() {
         const btn = this;
         const original = btn.innerHTML;
-        btn.innerHTML = '<i class="ri-loader-4-line animate-spin"></i> Saving...';
+        btn.innerHTML = '<i class="ri-loader-4-line animate-spin"></i> ' + t('saving');
         btn.disabled = true;
-
-        // Determine final schedule value
-        let finalSchedule = customInput.value;
-        if (presetSelect.value !== 'custom') {
-            finalSchedule = presetSelect.value;
-        }
 
         const data = {
             enable_broadcasts: document.getElementById('enable_broadcasts').checked,
             enable_member_migration: document.getElementById('enable_member_migration').checked,
             is_headless: document.getElementById('is_headless').checked,
             timezone: document.getElementById('timezone').value,
-            migration_schedule: finalSchedule,
-            max_daily_additions: parseInt(document.getElementById('max_daily_additions').value)
+            migration_schedule: mInput.value,
+            max_daily_additions: parseInt(document.getElementById('max_daily_additions').value),
+            backup_schedule: bInput.value,
+            backup_number: document.getElementById('backup_number').value
         };
 
         try {
-            const res = await fetch('/api/settings', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-            
+            const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
             if (res.ok) {
-                btn.classList.remove('bg-primary', 'hover:bg-blue-600');
-                btn.classList.add('bg-green-600', 'hover:bg-green-700');
-                btn.innerHTML = '<i class="ri-check-line"></i> Saved';
-                setTimeout(() => {
-                    btn.classList.add('bg-primary', 'hover:bg-blue-600');
-                    btn.classList.remove('bg-green-600', 'hover:bg-green-700');
-                    btn.innerHTML = original;
-                    btn.disabled = false;
-                }, 2000);
-            } else {
-                throw new Error('Failed');
+                btn.classList.replace('bg-primary', 'bg-green-600');
+                btn.innerHTML = '<i class="ri-check-line"></i> ' + t('saved');
+                setTimeout(() => { btn.classList.replace('bg-green-600', 'bg-primary'); btn.innerHTML = original; btn.disabled = false; }, 2000);
             }
-        } catch (e) {
-            alert('Error saving settings');
-            btn.disabled = false;
-            btn.innerHTML = original;
-        }
+        } catch (e) { alert('Error'); btn.disabled = false; btn.innerHTML = original; }
     });
 </script>
 

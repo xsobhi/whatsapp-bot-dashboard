@@ -7,6 +7,11 @@ const logger = require("./logger");
 const utils = require("./utils");
 const bot = require("./bot");
 const i18n = require("./i18n");
+const multer = require("multer");
+const xlsx = require("xlsx");
+const fs = require("fs");
+
+const upload = multer({ dest: path.join(__dirname, "../.gemini/tmp") });
 
 const app = express();
 const server = http.createServer(app);
@@ -22,6 +27,83 @@ app.use(express.text()); // For raw text bodies
 
 // Middleware
 app.use(i18n.middleware);
+
+// --- NEW ROUTES ---
+
+// RESTART
+app.post("/api/restart", async (req, res) => {
+    try {
+        await bot.restartClient();
+        res.json({ success: true, message: "Restart initiated" });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// BACKUP
+app.post("/api/backup", async (req, res) => {
+    try {
+        await bot.performBackup();
+        res.json({ success: true, message: "Backup started" });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// EXPORT MEMBERS
+app.get("/api/export-members", async (req, res) => {
+    try {
+        const members = await bot.getAllGroupMembers();
+        if (!members.length) return res.status(404).send("No members found or bot not ready.");
+
+        // Convert to Sheet
+        const ws = xlsx.utils.json_to_sheet(members);
+        const wb = xlsx.utils.book_new();
+        xlsx.utils.book_append_sheet(wb, ws, "Members");
+
+        // Write to buffer
+        const buf = xlsx.write(wb, { type: "buffer", bookType: "xlsx" });
+
+        res.setHeader("Content-Disposition", "attachment; filename=GroupMembers.xlsx");
+        res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        res.send(buf);
+
+    } catch (err) {
+        logger.error("Export Error:", err);
+        res.status(500).send("Export failed");
+    }
+});
+
+// IMPORT EXCLUDED
+app.post("/api/import-excluded", upload.single("file"), async (req, res) => {
+    try {
+        if (!req.file) return res.status(400).json({ error: "No file uploaded" });
+
+        const workbook = xlsx.readFile(req.file.path);
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const rows = xlsx.utils.sheet_to_json(sheet);
+
+        let addedCount = 0;
+        for (const row of rows) {
+            // Expecting columns "number" and optionally "name"
+            const number = row.number || row.Number || row.Phone || row["Mobile"];
+            const name = row.name || row.Name || "Imported";
+            
+            if (number) {
+                const success = await bot.addExcludedMember(String(number), name);
+                if (success) addedCount++;
+            }
+        }
+
+        fs.unlinkSync(req.file.path); // Cleanup
+        res.json({ success: true, count: addedCount });
+
+    } catch (err) {
+        logger.error("Import Error:", err);
+        res.status(500).json({ error: err.message });
+    }
+});
 
 // --- SSR ROUTES ---
 

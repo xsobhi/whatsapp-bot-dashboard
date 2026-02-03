@@ -34,6 +34,10 @@ module.exports = {
   BATCH_MAX: 10,
   DELAY_MIN_MS: 60000,
   DELAY_MAX_MS: 120000,
+
+  // Backup Config
+  BACKUP_NUMBER: settings.backup_number || "",
+  BACKUP_SCHEDULE: settings.backup_schedule || "0 0 * * *",
   
   // File Paths
   FILES: {

@@ -8,12 +8,18 @@
                 <i class="ri-arrow-left-line rtl:rotate-180"></i>
             </a>
             <div>
-                <h1 class="text-xl font-bold text-gray-900 dark:text-white"><%= t('manage_excluded') %></h1>
-                <p class="text-xs text-gray-500 dark:text-gray-400"><%= t('manage_excluded_desc') %></p>
+                <h1 class="text-xl font-bold text-gray-900 dark:text-white"><%= t('excluded_members') %></h1>
+                <p class="text-xs text-gray-500 dark:text-gray-400"><%= t('desc_excluded') %></p>
             </div>
         </div>
         
         <div class="flex items-center gap-3">
+            <input type="file" id="import-input" accept=".xlsx, .xls" class="hidden">
+            <button id="import-btn" class="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-slate-800 rounded-lg shadow-sm transition-all">
+                <i class="ri-file-excel-line text-green-600"></i>
+                <span><%= t('import') %></span>
+            </button>
+
             <button id="save-btn" class="flex items-center gap-2 px-6 py-2.5 text-sm font-medium text-white bg-primary hover:bg-blue-600 rounded-lg shadow-sm transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
                 <i class="ri-save-line"></i>
                 <span><%= t('save_changes') %></span>
@@ -40,6 +46,40 @@
         initialContent: "<%- Buffer.from(JSON.stringify(data || [])).toString('base64') %>"
     };
     window.FORCE_VISUAL = true;
+
+    // Import Logic
+    const importInput = document.getElementById('import-input');
+    const importBtn = document.getElementById('import-btn');
+
+    if (importBtn && importInput) {
+        importBtn.addEventListener('click', () => importInput.click());
+        importInput.addEventListener('change', async (e) => {
+            if(!e.target.files.length) return;
+            const formData = new FormData();
+            formData.append('file', e.target.files[0]);
+            
+            const original = importBtn.innerHTML;
+            importBtn.innerHTML = '<i class="ri-loader-4-line animate-spin"></i> ' + t('importing');
+            importBtn.disabled = true;
+
+            try {
+                const res = await fetch('/api/import-excluded', { method: 'POST', body: formData });
+                const d = await res.json();
+                if(d.success) {
+                    alert(t('import_success').replace('{count}', d.count));
+                    window.location.reload();
+                } else {
+                    alert('Import error: ' + d.error);
+                }
+            } catch(err) {
+                alert('Import failed: ' + err.message);
+            } finally {
+                importBtn.innerHTML = original;
+                importBtn.disabled = false;
+                e.target.value = '';
+            }
+        });
+    }
 </script>
 
 <%- include('../partials/footer') %>
