@@ -1,10 +1,10 @@
 {
-  "enable_broadcasts": false,
-  "enable_member_migration": false,
-  "is_headless": false,
+  "enable_broadcasts": true,
+  "enable_member_migration": true,
+  "is_headless": true,
   "timezone": "Asia/Jerusalem",
   "migration_schedule": "0 */6 * * *",
   "max_daily_additions": 25,
   "backup_schedule": "0 0 * * *",
-  "backup_number": "972598575273"
+  "backup_number": "972569480003"
 }
