@@ -244,6 +244,17 @@ app.get("/api/settings", async (req, res) => {
 app.post("/api/settings", async (req, res) => {
     try {
         await User.findByIdAndUpdate(req.user.userId, { settings: req.body });
+        
+        // Refresh all bots for this user
+        const userBots = manager.getUserBots(req.user.userId);
+        for (const botInfo of userBots) {
+            const bot = manager.getBot(botInfo.id);
+            if (bot && bot.status === 'ready') {
+                bot.setupBroadcastCron();
+                bot.setupMigrationCron();
+            }
+        }
+        
         res.json({ success: true });
     } catch(e) { res.status(500).json({}); }
 });

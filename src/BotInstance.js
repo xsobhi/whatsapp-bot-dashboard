@@ -8,6 +8,7 @@ const logger = require("./logger");
 
 // Models
 const Bot = require("./models/Bot");
+const User = require("./models/User");
 const Schedule = require("./models/Schedule");
 const ExcludedMember = require("./models/ExcludedMember");
 const MigrationState = require("./models/MigrationState");
@@ -33,7 +34,8 @@ class BotInstance {
         this.contactCache = new Map();
         
         // Cron tasks
-        this.tasks = [];
+        this.broadcastTasks = [];
+        this.migrationTasks = [];
     }
 
     init() {
@@ -127,9 +129,9 @@ class BotInstance {
             this.log("success", "Ready!");
             this.updateStatus("ready");
             setTimeout(() => {
+                this.stopTasks();
                 this.setupBroadcastCron();
                 this.setupMigrationCron();
-                // this.setupBackupCron(); // Removed or need refactor for GridFS? Kept simple: FS backup for now? User said "files shared... use mongodb". Backup logic usually zips files. Currently, data is in Mongo. Backup needs to dump Mongo. Let's disable file backup for now.
             }, 5000);
         });
         
@@ -137,6 +139,24 @@ class BotInstance {
     }
 
     // --- UTILS WRAPPERS ---
+
+    stopTasks() {
+        this.log("info", "Cleaning up all existing tasks...");
+        
+        if (this.broadcastTasks) {
+            this.broadcastTasks.forEach(task => {
+                try { task.stop(); } catch(e) {}
+            });
+            this.broadcastTasks = [];
+        }
+        
+        if (this.migrationTasks) {
+            this.migrationTasks.forEach(task => {
+                try { task.stop(); } catch(e) {}
+            });
+            this.migrationTasks = [];
+        }
+    }
     
     async getChatsSafe() {
         const maxRetries = 3;
@@ -167,30 +187,57 @@ class BotInstance {
 
     // --- FEATURES (MONGO REFACTORED) ---
 
+    async getSettings() {
+        try {
+            const User = require("./models/User");
+            const user = await User.findById(this.userId);
+            return user?.settings || {};
+        } catch (e) { return {}; }
+    }
+
     async setupBroadcastCron() {
-        // Clear existing
-        // this.tasks.forEach... logic missing in original too but Cron allows re-scheduling.
-        // Ideally we stop old tasks.
+        const settings = await this.getSettings();
+        const isEnabled = settings.enable_broadcasts ?? config.ENABLE_BROADCASTS;
+
+        // Clear existing broadcast tasks
+        if (this.broadcastTasks) {
+            this.broadcastTasks.forEach(task => {
+                try { task.stop(); } catch(e) {}
+            });
+        }
+        this.broadcastTasks = [];
         
+        if (!isEnabled) {
+            this.log("info", "Broadcasts are disabled in user settings.");
+            return;
+        }
+
         try {
             const schedules = await Schedule.find({ botId: this._mongoId, enabled: true });
             
             schedules.forEach((schedule) => {
                 schedule.cron.forEach((time) => {
                     const task = cron.schedule(time, async () => {
-                        if (!config.ENABLE_BROADCASTS) return;
+                        // Re-check enablement at runtime
+                        const currentSettings = await this.getSettings();
+                        if (!(currentSettings.enable_broadcasts ?? config.ENABLE_BROADCASTS)) return;
                         
                         const botDoc = await Bot.findOne({ platformId: this.id });
+                        if (!botDoc) return;
+                        
                         const msg = botDoc.files.message;
                         const allGroupsList = botDoc.files.groups.split('\n').filter(l => l.trim().length > 0);
 
                         let targets = schedule.groups.includes("*") ? allGroupsList : schedule.groups.filter(g => allGroupsList.includes(g));
                         
                         if (targets.length > 0 && msg) await this.broadcastToGroups(targets, msg);
-                    }, { scheduled: true, timezone: config.TIMEZONE });
-                    this.tasks.push(task);
+                    }, { scheduled: true, timezone: settings.timezone || config.TIMEZONE });
+                    this.broadcastTasks.push(task);
                 });
             });
+            if (this.broadcastTasks.length > 0) {
+                this.log("info", `Scheduled ${this.broadcastTasks.length} broadcast tasks.`);
+            }
         } catch (e) { this.log("error", "Broadcast Setup Error: " + e.message); }
     }
 
@@ -208,14 +255,32 @@ class BotInstance {
         } catch (error) { this.log("error", "Broadcast Error: " + error.message); }
     }
 
-    setupMigrationCron() {
-        const task = cron.schedule(config.MIGRATION_SCHEDULE, () => this.processDailyMigration(), { scheduled: true, timezone: config.TIMEZONE });
-        this.tasks.push(task);
+    async setupMigrationCron() {
+        const settings = await this.getSettings();
+        const sched = settings.migration_schedule || config.MIGRATION_SCHEDULE;
+
+        if (this.migrationTasks) {
+            this.migrationTasks.forEach(task => {
+                try { task.stop(); } catch(e) {}
+            });
+        }
+        this.migrationTasks = [];
+
+        const task = cron.schedule(sched, () => this.processDailyMigration(), { scheduled: true, timezone: settings.timezone || config.TIMEZONE });
+        this.migrationTasks.push(task);
+        this.log("info", `Migration scheduled: ${sched}`);
     }
 
     async processDailyMigration() {
         try {
-            if (!config.ENABLE_MEMBER_MIGRATION) return;
+            const settings = await this.getSettings();
+            const isEnabled = settings.enable_member_migration ?? config.ENABLE_MEMBER_MIGRATION;
+            const maxDaily = settings.max_daily_additions || config.MAX_DAILY_ADDITIONS;
+
+            if (!isEnabled) {
+                if (config.IS_DEBUG) this.log("info", "Migration skipped: Feature disabled in user settings.");
+                return;
+            }
             
             let state = await MigrationState.findOne({ botId: this._mongoId });
             if (!state) {
@@ -224,36 +289,69 @@ class BotInstance {
             
             const today = new Date().toISOString().split("T")[0];
             if (state.lastRun !== today) { state.dailyCount = 0; state.lastRun = today; }
-            if (state.dailyCount >= config.MAX_DAILY_ADDITIONS) {
+            if (state.dailyCount >= maxDaily) {
+                this.log("warn", `Migration: Daily limit reached (${maxDaily})`);
                 await state.save();
                 return;
             }
 
             const botDoc = await Bot.findOne({ platformId: this.id });
+            if (!botDoc) return;
+
             const sourceNames = botDoc.files.source_groups.split('\n').filter(l => l.trim());
             const targetName = botDoc.files.target_group.split('\n')[0]?.trim(); // One line
             
-            if (!targetName) return;
+            if (!targetName || sourceNames.length === 0) {
+                this.log("warn", "Migration skipped: Source or Target groups not configured in editor.");
+                return;
+            }
 
             const excludedDocs = await ExcludedMember.find({ botId: this._mongoId });
             const excludedNumbers = new Set(excludedDocs.map(e => e.number));
 
             const chats = await this.getChatsSafe();
             const targetGroup = chats.find(c => c.isGroup && c.name === targetName);
-            if (!targetGroup) return;
+            if (!targetGroup) {
+                this.log("error", `Migration: Target group "${targetName}" not found on WhatsApp.`);
+                return;
+            }
 
             // Get Candidates
             let candidates = new Set();
             for (const name of sourceNames) {
                 const group = chats.find(c => c.isGroup && c.name === name);
-                if (group) group.participants.forEach(p => { if (!p.isAdmin) candidates.add(p.id._serialized); });
+                if (group) {
+                    if (group.participants) {
+                        group.participants.forEach(p => { 
+                            if (!p.isAdmin && !p.isSuperAdmin) candidates.add(p.id._serialized); 
+                        });
+                    } else {
+                        this.log("warn", `Migration: Group "${name}" has no participants loaded.`);
+                    }
+                } else {
+                    this.log("warn", `Migration: Source group "${name}" not found.`);
+                }
+            }
+
+            if (candidates.size === 0) {
+                this.log("info", "Migration: No candidates found in source groups.");
+                return;
             }
 
             const targetMemberIds = new Set(targetGroup.participants.map(p => p.id._serialized));
             const finalIds = Array.from(candidates).filter(id => {
                 const num = id.replace("@c.us", "");
-                return (num.startsWith("970") || num.startsWith("972")) && !state.processedIds.includes(id) && !targetMemberIds.has(id) && !excludedNumbers.has(num);
+                // Palestinian/Israeli numbers as per original logic
+                const isCorrectRegion = (num.startsWith("970") || num.startsWith("972"));
+                return isCorrectRegion && !state.processedIds.includes(id) && !targetMemberIds.has(id) && !excludedNumbers.has(num);
             });
+
+            if (finalIds.length === 0) {
+                this.log("info", "Migration: No new eligible members found to add.");
+                return;
+            }
+
+            this.log("info", `Migration: Found ${finalIds.length} eligible candidates. Processing batch...`);
 
             let added = 0;
             let batchSize = Math.min(10, config.MAX_DAILY_ADDITIONS - state.dailyCount);
@@ -262,18 +360,20 @@ class BotInstance {
                 const id = finalIds[i];
                 try {
                     const name = await this.getContactSafe(id);
-                    this.log("info", `Adding: ${name}`);
+                    this.log("info", `Adding: ${name} (${id.split('@')[0]})`);
                     await targetGroup.addParticipants([id]);
                     state.processedIds.push(id);
                     state.dailyCount++;
                     added++;
-                    await state.save(); // Save progress per user to allow resume
+                    await state.save(); 
                     await utils.delay(config.DELAY_MIN_MS);
                 } catch (e) { 
+                    this.log("error", `Failed to add ${id}: ${e.message}`);
                     state.processedIds.push(id); 
                     await state.save();
                 }
             }
+            this.log("success", `Migration: Successfully added ${added} members.`);
             await state.save();
 
         } catch (e) { this.log("error", "Migration Error: " + e.message); }
