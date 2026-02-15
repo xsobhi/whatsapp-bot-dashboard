@@ -29,6 +29,25 @@
     font-size: 0.85rem;
 }
 
+#logs-container {
+    max-height: 500px;
+    scrollbar-width: thin;
+    scrollbar-color: #30363d transparent;
+}
+
+#logs-container::-webkit-scrollbar {
+    width: 6px;
+}
+
+#logs-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+#logs-container::-webkit-scrollbar-thumb {
+    background-color: #30363d;
+    border-radius: 20px;
+}
+
 /* Card overrides */
 .card {
     border-color: var(--bs-border-color);

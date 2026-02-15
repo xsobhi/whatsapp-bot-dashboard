@@ -128,6 +128,7 @@ function renderSchedules(schedules) {
     visualContainer.innerHTML = '';
 
     const parseCron = (str) => {
+        // Handle "M H * * *" format (M=minute, H=hour)
         const match = str.trim().match(/^(\d{1,2})\s+(\d{1,2})\s+\*\s+\*\s+\*$/);
         if (match) return { type: 'time', value: `${String(match[2]).padStart(2, '0')}:${String(match[1]).padStart(2, '0')}` };
         return { type: 'raw', value: str };
@@ -138,7 +139,10 @@ function renderSchedules(schedules) {
     };
 
     const addBtn = create(`<button class="w-full py-3 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl text-gray-500 hover:border-primary hover:text-primary transition-colors flex items-center justify-center gap-2 font-medium mb-4"><i class="ri-add-line"></i> ${t('add_schedule')}</button>`);
-    addBtn.onclick = () => { schedules.push({ name: "New Schedule", cron: ["08:00 * * *"], groups: [], enabled: true }); renderSchedules(schedules); };
+    addBtn.onclick = () => { 
+        schedules.push({ name: "New Schedule", cron: ["0 8 * * *"], groups: [], enabled: true }); 
+        renderSchedules(schedules); 
+    };
     visualContainer.appendChild(addBtn);
 
     schedules.forEach((sch, idx) => {
@@ -228,12 +232,11 @@ function renderSchedules(schedules) {
             }
         };
         headerRow.onclick = (e) => {
-            // Don't expand if clicking controls
             if (e.target.closest('.toggle-btn') || e.target.closest('.del-btn')) return;
             toggleExpand();
         };
 
-        // Name Sync
+        // Name Sync - ensure it modifies currentData (sch is a reference)
         nameInput.oninput = (e) => {
             sch.name = e.target.value;
             titleText.textContent = sch.name || t('schedule_name');
@@ -241,9 +244,8 @@ function renderSchedules(schedules) {
 
         // Enable/Disable Toggle
         toggleBtn.onclick = (e) => {
-            e.stopPropagation(); // Stop expansion
+            e.stopPropagation();
             sch.enabled = !sch.enabled;
-            // Update UI immediately
             const input = toggleBtn.querySelector('input');
             input.checked = sch.enabled;
             
@@ -259,13 +261,12 @@ function renderSchedules(schedules) {
         // Delete
         deleteBtn.onclick = (e) => {
             e.stopPropagation();
-            if(confirm(t('delete_schedule_confirm'))) { 
+            if(confirm(t('delete_confirm'))) { 
                 schedules.splice(idx, 1); 
                 renderSchedules(schedules); 
             }
         };
 
-        // Times Logic (Existing logic reused)
         const timesListEl = item.querySelector('.times-list');
         const updateCount = () => {
             item.querySelector('.count-text').textContent = `${(sch.cron||[]).length} times • ${(sch.groups||[]).length} groups`;
@@ -276,16 +277,22 @@ function renderSchedules(schedules) {
             (sch.cron||[]).forEach((cronStr, cIdx) => {
                 const parsed = parseCron(cronStr);
                 const row = create(`
-                    <div class="flex items-center gap-2 group/time">
+                    <div class="flex items-center gap-2 group/time bg-white dark:bg-dark-card p-1.5 rounded-lg border border-gray-100 dark:border-gray-800 shadow-sm transition-all hover:border-primary/30">
                         ${parsed.type === 'time' ? 
-                            `<div class="relative flex-1"><input type="time" class="w-full bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-600 rounded px-2 py-1.5 text-sm outline-none focus:border-primary time-inp" value="${parsed.value}"></div>` : 
-                            `<input type="text" class="flex-1 bg-white dark:bg-dark-card border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 rounded px-2 py-1.5 text-xs font-mono outline-none focus:border-amber-500 raw-inp" value="${parsed.value}">`
+                            `<div class="relative flex-1">
+                                <i class="ri-time-line absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
+                                <input type="time" class="w-full bg-transparent pl-7 pr-2 py-1 text-sm outline-none font-medium text-gray-700 dark:text-gray-200 time-inp" value="${parsed.value}">
+                             </div>` : 
+                            `<div class="relative flex-1">
+                                <i class="ri-code-s-slash-line absolute left-2 top-1/2 -translate-y-1/2 text-amber-500 text-xs"></i>
+                                <input type="text" class="w-full bg-transparent pl-7 pr-2 py-1 text-xs font-mono outline-none text-amber-600 dark:text-amber-500 raw-inp" value="${parsed.value}">
+                             </div>`
                         }
-                        <button class="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-gray-200 dark:hover:bg-slate-700 rounded transition-colors del-time-btn"><i class="ri-close-line"></i></button>
+                        <button class="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 rounded-md transition-colors del-time-btn"><i class="ri-close-line"></i></button>
                     </div>
                 `);
-                if (parsed.type === 'time') row.querySelector('.time-inp').onchange = (e) => sch.cron[cIdx] = toCron(e.target.value);
-                else row.querySelector('.raw-inp').onchange = (e) => sch.cron[cIdx] = e.target.value;
+                if (parsed.type === 'time') row.querySelector('.time-inp').onchange = (e) => { sch.cron[cIdx] = toCron(e.target.value); };
+                else row.querySelector('.raw-inp').onchange = (e) => { sch.cron[cIdx] = e.target.value; };
                 row.querySelector('.del-time-btn').onclick = () => { sch.cron.splice(cIdx, 1); renderTimes(); updateCount(); };
                 timesListEl.appendChild(row);
             });
