@@ -36,6 +36,7 @@ class BotInstance {
         // Cron tasks
         this.broadcastTasks = [];
         this.migrationTasks = [];
+        this.backupTasks = [];
     }
 
     init() {
@@ -132,6 +133,7 @@ class BotInstance {
                 this.stopTasks();
                 this.setupBroadcastCron();
                 this.setupMigrationCron();
+                this.setupBackupCron();
             }, 5000);
         });
         
@@ -155,6 +157,13 @@ class BotInstance {
                 try { task.stop(); } catch(e) {}
             });
             this.migrationTasks = [];
+        }
+
+        if (this.backupTasks) {
+            this.backupTasks.forEach(task => {
+                try { task.stop(); } catch(e) {}
+            });
+            this.backupTasks = [];
         }
     }
     
@@ -269,6 +278,23 @@ class BotInstance {
         const task = cron.schedule(sched, () => this.processDailyMigration(), { scheduled: true, timezone: settings.timezone || config.TIMEZONE });
         this.migrationTasks.push(task);
         this.log("info", `Migration scheduled: ${sched}`);
+    }
+
+    async setupBackupCron() {
+        const settings = await this.getSettings();
+        const sched = settings.backup_schedule || config.BACKUP_SCHEDULE;
+        const backupNumber = settings.backup_number || config.BACKUP_NUMBER;
+
+        if (this.backupTasks) {
+            this.backupTasks.forEach(task => { try { task.stop(); } catch(e) {} });
+        }
+        this.backupTasks = [];
+
+        if (!sched || !backupNumber) return;
+
+        const task = cron.schedule(sched, () => this.performBackup(), { scheduled: true, timezone: settings.timezone || config.TIMEZONE });
+        this.backupTasks.push(task);
+        this.log("info", `Backup scheduled: ${sched}`);
     }
 
     async processDailyMigration() {
@@ -449,6 +475,73 @@ class BotInstance {
             const groups = chats.filter(c => c.isGroup && c.participants.some(p => p.id._serialized === id)).map(c => c.name);
             return { name, groups };
         } catch (e) { return { name: "", groups: [] }; }
+    }
+
+    async performBackup() {
+        if (this.status !== "ready") {
+            this.log("warn", "Backup skipped: Bot is not ready.");
+            return { error: "Bot not ready" };
+        }
+
+        try {
+            const settings = await this.getSettings();
+            const backupNumber = settings.backup_number || config.BACKUP_NUMBER;
+            if (!backupNumber) {
+                this.log("warn", "Backup skipped: No destination number configured.");
+                return { error: "No backup number" };
+            }
+
+            this.log("info", "📦 Generating backup...");
+            const archiver = require("archiver");
+            const fs = require("fs");
+            const path = require("path");
+            const { MessageMedia } = require("whatsapp-web.js");
+            const Schedule = require("./models/Schedule");
+            const ExcludedMember = require("./models/ExcludedMember");
+            const MigrationState = require("./models/MigrationState");
+            const Bot = require("./models/Bot");
+
+            const backupFilename = `backup_${this.id}_${new Date().toISOString().replace(/[:.]/g, "-")}.zip`;
+            const backupPath = path.join(process.cwd(), backupFilename);
+            const output = fs.createWriteStream(backupPath);
+            const archive = archiver("zip", { zlib: { level: 9 } });
+
+            const promise = new Promise((resolve, reject) => {
+                output.on("close", resolve);
+                archive.on("error", reject);
+            });
+
+            archive.pipe(output);
+
+            // Fetch Data from DB
+            const botDoc = await Bot.findOne({ platformId: this.id });
+            const schedules = await Schedule.find({ botId: this._mongoId });
+            const excluded = await ExcludedMember.find({ botId: this._mongoId });
+            const state = await MigrationState.findOne({ botId: this._mongoId });
+
+            // Add files to archive
+            archive.append(JSON.stringify(botDoc, null, 2), { name: "bot_info.json" });
+            archive.append(JSON.stringify(schedules, null, 2), { name: "schedules.json" });
+            archive.append(JSON.stringify(excluded, null, 2), { name: "excluded_members.json" });
+            archive.append(JSON.stringify(state, null, 2), { name: "migration_state.json" });
+            archive.append(JSON.stringify(settings, null, 2), { name: "user_settings.json" });
+
+            await archive.finalize();
+            await promise;
+
+            // Send via WhatsApp
+            const media = MessageMedia.fromFilePath(backupPath);
+            let tid = backupNumber.includes("@") ? backupNumber : `${backupNumber}@c.us`;
+            await this.client.sendMessage(tid, media, { caption: `📦 Backup for ${this.name}\n📅 ${new Date().toLocaleString()}` });
+            
+            this.log("success", "✅ Backup sent successfully!");
+            fs.unlinkSync(backupPath);
+            return { success: true };
+
+        } catch (err) {
+            this.log("error", "❌ Backup failed: " + err.message);
+            return { error: err.message };
+        }
     }
 }
 

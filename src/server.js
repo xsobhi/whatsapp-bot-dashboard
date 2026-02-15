@@ -374,8 +374,15 @@ app.post("/api/restart", async (req, res) => {
 });
 
 app.post("/api/backup", async (req, res) => {
-     // Backup logic needs to change for Mongo. Disabled for now or implement JSON dump.
-     return res.status(501).json({ error: "Backup not implemented for MongoDB yet" });
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        const result = await req.bot.performBackup();
+        if (result.error) return res.status(400).json({ error: result.error });
+        res.json({ message: "Backup sent successfully to WhatsApp" });
+    } catch (err) {
+        logger.error("Backup Route Error:", err);
+        res.status(500).json({ error: "Backup process failed" });
+    }
 });
 
 app.get("/api/export-members", async (req, res) => {
