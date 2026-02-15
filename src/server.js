@@ -485,14 +485,37 @@ app.get("/api/migration-history", async (req, res) => {
         if (!req.bot) return res.status(400).json({ error: "No bot selected" });
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 20;
+        const search = req.query.search || "";
+        const startDate = req.query.startDate;
+        const endDate = req.query.endDate;
+        
+        const query = { botId: req.bot._mongoId };
+
+        if (search) {
+            query.$or = [
+                { name: { $regex: search, $options: "i" } },
+                { number: { $regex: search, $options: "i" } }
+            ];
+        }
+
+        if (startDate || endDate) {
+            query.timestamp = {};
+            if (startDate) query.timestamp.$gte = new Date(startDate);
+            if (endDate) {
+                const end = new Date(endDate);
+                end.setHours(23, 59, 59, 999);
+                query.timestamp.$lte = end;
+            }
+        }
+
         const skip = (page - 1) * limit;
 
-        const history = await MigrationHistory.find({ botId: req.bot._mongoId })
+        const history = await MigrationHistory.find(query)
             .sort({ timestamp: -1 })
             .skip(skip)
             .limit(limit);
 
-        const total = await MigrationHistory.countDocuments({ botId: req.bot._mongoId });
+        const total = await MigrationHistory.countDocuments(query);
 
         res.json({
             history,

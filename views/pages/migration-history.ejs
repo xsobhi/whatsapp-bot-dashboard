@@ -7,10 +7,28 @@
             <p class="text-gray-500 dark:text-dark-muted text-sm mt-1"><%= t('migration_history_desc') %></p>
         </div>
         
-        <button id="clear-history-btn" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/10 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors">
-            <i class="ri-delete-bin-line"></i>
-            <span><%= t('clear_history') %></span>
-        </button>
+        <div class="flex items-center gap-2">
+            <button id="clear-history-btn" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/10 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors">
+                <i class="ri-delete-bin-line"></i>
+                <span><%= t('clear_history') %></span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Filters Section -->
+    <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl p-4 shadow-sm">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="md:col-span-2 relative">
+                <i class="ri-search-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                <input type="text" id="search-input" class="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none" placeholder="Search by name or number...">
+            </div>
+            <div class="relative">
+                <input type="date" id="start-date" class="w-full px-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none" title="Start Date">
+            </div>
+            <div class="relative">
+                <input type="date" id="end-date" class="w-full px-3 py-2 bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-dark-border rounded-lg text-sm focus:ring-2 focus:ring-primary outline-none" title="End Date">
+            </div>
+        </div>
     </div>
 
     <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl shadow-sm overflow-hidden">
@@ -54,8 +72,19 @@
     const limit = 20;
 
     async function loadHistory(page = 1) {
+        const search = document.getElementById('search-input').value;
+        const startDate = document.getElementById('start-date').value;
+        const endDate = document.getElementById('end-date').value;
+
         try {
-            const res = await fetch(`/api/migration-history?page=${page}&limit=${limit}`);
+            const url = new URL('/api/migration-history', window.location.origin);
+            url.searchParams.append('page', page);
+            url.searchParams.append('limit', limit);
+            if (search) url.searchParams.append('search', search);
+            if (startDate) url.searchParams.append('startDate', startDate);
+            if (endDate) url.searchParams.append('endDate', endDate);
+
+            const res = await fetch(url);
             const data = await res.json();
             
             const tbody = document.getElementById('history-table-body');
@@ -108,6 +137,16 @@
 
     document.getElementById('prev-btn').onclick = () => loadHistory(currentPage - 1);
     document.getElementById('next-btn').onclick = () => loadHistory(currentPage + 1);
+
+    // Debounce search
+    let searchTimeout;
+    document.getElementById('search-input').oninput = () => {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => loadHistory(1), 500);
+    };
+
+    document.getElementById('start-date').onchange = () => loadHistory(1);
+    document.getElementById('end-date').onchange = () => loadHistory(1);
 
     document.getElementById('clear-history-btn').onclick = async () => {
         if (!confirm('<%= t('clear_history') %>?')) return;
