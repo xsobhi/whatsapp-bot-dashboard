@@ -312,6 +312,7 @@ module.exports = {
         res.locals.lang = req.lang;
         res.locals.dir = req.lang === 'ar' ? 'rtl' : 'ltr';
         res.locals.t = (key) => (translations[req.lang] && translations[req.lang][key]) || translations['en'][key] || key;
+        res.locals.version = Date.now();
         next();
     }
 };

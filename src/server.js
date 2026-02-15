@@ -46,6 +46,15 @@ app.use(express.json());
 app.use(express.text());
 app.use(cookieParser());
 
+// Debug version
+app.get("/version", (req, res) => {
+    res.json({ 
+        timestamp: "2026-02-15 15:45", // Manual stamp
+        node_env: process.env.NODE_ENV,
+        cwd: process.cwd()
+    });
+});
+
 // Bot Manager Singleton
 const manager = new BotManager(io);
 
