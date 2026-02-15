@@ -5,6 +5,7 @@ const ExcludedMemberSchema = new Schema({
     botId: { type: Schema.Types.ObjectId, ref: 'Bot', required: true },
     number: { type: String, required: true },
     name: { type: String, default: 'Imported' },
+    groups: [String],
     date: { type: Date, default: Date.now }
 });
 

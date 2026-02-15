@@ -34,6 +34,7 @@ function renderExcluded(members) {
         members.forEach((mem, idx) => {
             const displayName = mem.name || mem.number || 'Unknown';
             const searchStr = (mem.name + mem.number).toLowerCase();
+            const commonGroups = mem.groups || [];
             
             if (filter && !searchStr.includes(filter.toLowerCase())) return;
 
@@ -49,7 +50,10 @@ function renderExcluded(members) {
                                 <p class="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">${mem.number || 'No Number'}</p>
                             </div>
                         </div>
-                        <i class="ri-arrow-down-s-line text-gray-400"></i>
+                        <div class="flex items-center gap-2">
+                            ${commonGroups.length > 0 ? `<span class="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 text-[10px] rounded-full text-gray-500">${commonGroups.length} groups</span>` : ''}
+                            <i class="ri-arrow-down-s-line text-gray-400"></i>
+                        </div>
                     </div>
                     <div class="hidden p-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-slate-800/20">
                         <div class="space-y-3">
@@ -66,6 +70,14 @@ function renderExcluded(members) {
                                 <label class="block text-xs font-medium text-gray-500 uppercase mb-1">${t('custom_name')}</label>
                                 <input type="text" class="w-full bg-white dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded px-3 py-1.5 text-sm focus:border-primary outline-none member-name" value="${mem.name || ''}">
                             </div>
+                            
+                            <div class="common-groups-area ${commonGroups.length === 0 ? 'hidden' : ''}">
+                                <label class="block text-xs font-medium text-gray-500 uppercase mb-1">Common Groups</label>
+                                <div class="flex flex-wrap gap-1">
+                                    ${commonGroups.map(g => `<span class="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-[10px] rounded border border-blue-100 dark:border-blue-800/30">${g}</span>`).join('')}
+                                </div>
+                            </div>
+
                             <div class="pt-2 flex justify-end">
                                 <button class="text-red-500 hover:text-red-600 text-sm flex items-center gap-1 del-btn">
                                     <i class="ri-delete-bin-line"></i> ${t('remove_member')}
@@ -78,6 +90,8 @@ function renderExcluded(members) {
 
             const numInput = item.querySelector('.member-num');
             const nameInput = item.querySelector('.member-name');
+            const groupsArea = item.querySelector('.common-groups-area');
+
             numInput.oninput = (e) => mem.number = e.target.value;
             nameInput.oninput = (e) => mem.name = e.target.value;
             
@@ -98,8 +112,15 @@ function renderExcluded(members) {
                     const info = await res.json();
                     if (info.name) {
                         mem.name = info.name;
+                        mem.groups = info.groups || [];
                         nameInput.value = info.name;
                         item.querySelector('h4').textContent = info.name;
+                        
+                        // Update groups UI
+                        if (mem.groups.length > 0) {
+                            groupsArea.classList.remove('hidden');
+                            groupsArea.querySelector('div').innerHTML = mem.groups.map(g => `<span class="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-[10px] rounded border border-blue-100 dark:border-blue-800/30">${g}</span>`).join('');
+                        }
                     } else alert("No name found on WhatsApp.");
                 } catch (e) { alert("Fetch failed"); } 
                 finally {

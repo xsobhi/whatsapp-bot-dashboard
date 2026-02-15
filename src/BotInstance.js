@@ -448,10 +448,12 @@ class BotInstance {
     async addExcludedMember(number, name = "Imported") {
         const normalized = number.replace(/[^0-9]/g, "");
         try {
+            const info = await this.getMemberInfo(normalized);
             await ExcludedMember.create({
                 botId: this._mongoId,
                 number: normalized,
-                name: name
+                name: name || info.name,
+                groups: info.groups || []
             });
             return true;
         } catch(e) {
