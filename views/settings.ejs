@@ -85,6 +85,15 @@
                 <div>
                     <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('max_daily') %></label>
                     <input type="number" id="max_daily_additions" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" value="<%= settings.max_daily_additions %>">
+                    <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-1">
+                        <i class="ri-info-i"></i> <%= t('migration_equal_dist_desc') %>
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('ignore_first_n') %></label>
+                    <input type="number" id="ignore_first_n" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" value="<%= settings.ignore_first_n || 0 %>">
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('ignore_first_n_desc') %></p>
                 </div>
             </div>
         </div>
@@ -170,6 +179,7 @@
             timezone: document.getElementById('timezone').value,
             migration_schedule: mInput.value,
             max_daily_additions: parseInt(document.getElementById('max_daily_additions').value),
+            ignore_first_n: parseInt(document.getElementById('ignore_first_n').value) || 0,
             backup_schedule: bInput.value,
             backup_number: document.getElementById('backup_number').value
         };

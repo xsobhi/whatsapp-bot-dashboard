@@ -276,6 +276,8 @@ class BotInstance {
             const settings = await this.getSettings();
             const isEnabled = settings.enable_member_migration ?? config.ENABLE_MEMBER_MIGRATION;
             const maxDaily = settings.max_daily_additions || config.MAX_DAILY_ADDITIONS;
+            const ignoreFirstN = parseInt(settings.ignore_first_n) || 0;
+            const sched = settings.migration_schedule || config.MIGRATION_SCHEDULE;
 
             if (!isEnabled) {
                 if (config.IS_DEBUG) this.log("info", "Migration skipped: Feature disabled in user settings.");
@@ -289,9 +291,19 @@ class BotInstance {
             
             const today = new Date().toISOString().split("T")[0];
             if (state.lastRun !== today) { state.dailyCount = 0; state.lastRun = today; }
+            
             if (state.dailyCount >= maxDaily) {
                 this.log("warn", `Migration: Daily limit reached (${maxDaily})`);
                 await state.save();
+                return;
+            }
+
+            // Calculate equal distribution
+            const remainingRuns = utils.getRemainingRunsToday(sched);
+            const batchSize = Math.floor((maxDaily - state.dailyCount) / remainingRuns);
+
+            if (batchSize <= 0 && state.dailyCount < maxDaily && remainingRuns > 1) {
+                this.log("info", "Migration: Skipping this run to balance distribution.");
                 return;
             }
 
@@ -322,7 +334,9 @@ class BotInstance {
                 const group = chats.find(c => c.isGroup && c.name === name);
                 if (group) {
                     if (group.participants) {
-                        group.participants.forEach(p => { 
+                        // Ignore first N members
+                        const participants = group.participants.slice(ignoreFirstN);
+                        participants.forEach(p => { 
                             if (!p.isAdmin && !p.isSuperAdmin) candidates.add(p.id._serialized); 
                         });
                     } else {
@@ -351,12 +365,11 @@ class BotInstance {
                 return;
             }
 
-            this.log("info", `Migration: Found ${finalIds.length} eligible candidates. Processing batch...`);
+            const finalBatchSize = Math.min(batchSize || 1, finalIds.length, maxDaily - state.dailyCount);
+            this.log("info", `Migration: Processing batch of ${finalBatchSize} (Remaining runs today: ${remainingRuns})`);
 
             let added = 0;
-            let batchSize = Math.min(10, config.MAX_DAILY_ADDITIONS - state.dailyCount);
-
-            for (let i = 0; i < finalIds.length && added < batchSize; i++) {
+            for (let i = 0; i < finalIds.length && added < finalBatchSize; i++) {
                 const id = finalIds[i];
                 try {
                     const name = await this.getContactSafe(id);

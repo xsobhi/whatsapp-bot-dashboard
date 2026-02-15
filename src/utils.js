@@ -68,6 +68,39 @@ function saveMigrationState(stateFile, state) {
   fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
 }
 
+function getRemainingRunsToday(cronString) {
+  try {
+    const parts = cronString.trim().split(/\s+/);
+    if (parts.length < 2) return 1;
+    const hourPart = parts[1];
+    const now = new Date();
+    const currentHour = now.getHours();
+    
+    let hours = [];
+    if (hourPart === '*') {
+      for (let i = 0; i < 24; i++) hours.push(i);
+    } else if (hourPart.startsWith('*/')) {
+      const interval = parseInt(hourPart.substring(2));
+      if (isNaN(interval) || interval <= 0) return 1;
+      for (let i = 0; i < 24; i += interval) hours.push(i);
+    } else if (hourPart.includes(',') || !isNaN(parseInt(hourPart))) {
+      hours = hourPart.split(',').map(h => parseInt(h.trim())).filter(h => !isNaN(h));
+    } else {
+      return 1;
+    }
+    
+    if (hours.length === 0) return 1;
+    hours.sort((a, b) => a - b);
+    
+    // We count how many scheduled hours are still to come today, including the current hour
+    // since this is typically called during an execution.
+    const remaining = hours.filter(h => h >= currentHour).length;
+    return Math.max(1, remaining);
+  } catch (e) {
+    return 1;
+  }
+}
+
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 module.exports = {
@@ -77,6 +110,7 @@ module.exports = {
   saveFileContent,
   getMigrationState,
   saveMigrationState,
+  getRemainingRunsToday,
   getJsonFile,
   saveJsonFile,
   delay
