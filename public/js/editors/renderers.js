@@ -47,11 +47,16 @@ function renderExcluded(members) {
                             </div>
                             <div class="truncate">
                                 <h4 class="font-medium text-gray-900 dark:text-gray-100 text-sm truncate">${displayName}</h4>
-                                <p class="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">${mem.number || 'No Number'}</p>
+                                <div class="flex items-center gap-2 overflow-hidden">
+                                    <p class="text-xs text-gray-500 dark:text-gray-400 font-mono truncate">${mem.number || 'No Number'}</p>
+                                    <div class="flex gap-1 overflow-hidden main-tags-area">
+                                        ${commonGroups.slice(0, 2).map(g => `<span class="px-1.5 py-0.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-[9px] rounded border border-blue-100 dark:border-blue-800/20 whitespace-nowrap">${g}</span>`).join('')}
+                                        ${commonGroups.length > 2 ? `<span class="text-[9px] text-gray-400">+${commonGroups.length - 2}</span>` : ''}
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
-                            ${commonGroups.length > 0 ? `<span class="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 text-[10px] rounded-full text-gray-500">${commonGroups.length} groups</span>` : ''}
                             <i class="ri-arrow-down-s-line text-gray-400"></i>
                         </div>
                     </div>
@@ -91,6 +96,7 @@ function renderExcluded(members) {
             const numInput = item.querySelector('.member-num');
             const nameInput = item.querySelector('.member-name');
             const groupsArea = item.querySelector('.common-groups-area');
+            const mainTagsArea = item.querySelector('.main-tags-area');
 
             numInput.oninput = (e) => mem.number = e.target.value;
             nameInput.oninput = (e) => mem.name = e.target.value;
@@ -120,6 +126,14 @@ function renderExcluded(members) {
                         if (mem.groups.length > 0) {
                             groupsArea.classList.remove('hidden');
                             groupsArea.querySelector('div').innerHTML = mem.groups.map(g => `<span class="px-2 py-0.5 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-[10px] rounded border border-blue-100 dark:border-blue-800/30">${g}</span>`).join('');
+                            mainTagsArea.innerHTML = mem.groups.slice(0, 2).map(g => `<span class="px-1.5 py-0.5 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 text-[9px] rounded border border-blue-100 dark:border-blue-800/20 whitespace-nowrap">${g}</span>`).join('') + (mem.groups.length > 2 ? `<span class="text-[9px] text-gray-400">+${mem.groups.length - 2}</span>` : '');
+                        }
+
+                        // Auto-save the whole list to persist changes to DB
+                        if (window.syncToText) {
+                            window.syncToText();
+                            const saveBtn = document.getElementById('save-btn');
+                            if (saveBtn) saveBtn.click();
                         }
                     } else alert("No name found on WhatsApp.");
                 } catch (e) { alert("Fetch failed"); } 
