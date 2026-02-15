@@ -401,10 +401,21 @@ class BotInstance {
                     const name = await this.getContactSafe(id);
                     this.log("info", `Adding: ${name} (${id.split('@')[0]})`);
                     await targetGroup.addParticipants([id]);
+                    
                     state.processedIds.push(id);
                     state.dailyCount++;
                     added++;
                     await state.save(); 
+
+                    // Record in History
+                    const MigrationHistory = require("./models/MigrationHistory");
+                    await MigrationHistory.create({
+                        botId: this._mongoId,
+                        number: id.replace("@c.us", ""),
+                        name: name,
+                        timestamp: new Date()
+                    });
+
                     await utils.delay(config.DELAY_MIN_MS);
                 } catch (e) { 
                     this.log("error", `Failed to add ${id}: ${e.message}`);
@@ -501,6 +512,7 @@ class BotInstance {
             const Schedule = require("./models/Schedule");
             const ExcludedMember = require("./models/ExcludedMember");
             const MigrationState = require("./models/MigrationState");
+            const MigrationHistory = require("./models/MigrationHistory");
             const Bot = require("./models/Bot");
 
             const backupFilename = `backup_${this.id}_${new Date().toISOString().replace(/[:.]/g, "-")}.zip`;

@@ -1,0 +1,123 @@
+<%- include('../partials/header') %>
+
+<div class="max-w-6xl mx-auto space-y-6">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-900 dark:text-white"><%= t('migration_history') %></h1>
+            <p class="text-gray-500 dark:text-dark-muted text-sm mt-1"><%= t('migration_history_desc') %></p>
+        </div>
+        
+        <button id="clear-history-btn" class="flex items-center gap-2 px-4 py-2 text-sm font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/10 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors">
+            <i class="ri-delete-bin-line"></i>
+            <span><%= t('clear_history') %></span>
+        </button>
+    </div>
+
+    <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left rtl:text-right">
+                <thead class="bg-gray-50 dark:bg-slate-800/50 border-b border-gray-200 dark:border-dark-border">
+                    <tr>
+                        <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider"><%= t('history_member') %></th>
+                        <th class="px-6 py-4 text-xs font-bold text-gray-500 uppercase tracking-wider"><%= t('history_date') %></th>
+                    </tr>
+                </thead>
+                <tbody id="history-table-body" class="divide-y divide-gray-100 dark:divide-gray-800">
+                    <!-- Loaded by JS -->
+                </tbody>
+            </table>
+        </div>
+        
+        <div id="no-history-msg" class="hidden p-12 text-center">
+            <div class="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4 text-gray-400">
+                <i class="ri-history-line text-3xl"></i>
+            </div>
+            <p class="text-gray-500 dark:text-gray-400"><%= t('no_history_found') %></p>
+        </div>
+
+        <div class="px-6 py-4 bg-gray-50 dark:bg-slate-800/30 border-t border-gray-200 dark:border-dark-border flex items-center justify-between" id="pagination-controls">
+            <p class="text-xs text-gray-500" id="pagination-info"></p>
+            <div class="flex gap-2">
+                <button id="prev-btn" class="p-2 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    <i class="ri-arrow-left-s-line rtl:rotate-180"></i>
+                </button>
+                <button id="next-btn" class="p-2 rounded-lg border border-gray-200 dark:border-gray-700 hover:bg-white dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                    <i class="ri-arrow-right-s-line rtl:rotate-180"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentPage = 1;
+    const limit = 20;
+
+    async function loadHistory(page = 1) {
+        try {
+            const res = await fetch(`/api/migration-history?page=${page}&limit=${limit}`);
+            const data = await res.json();
+            
+            const tbody = document.getElementById('history-table-body');
+            const noHistory = document.getElementById('no-history-msg');
+            const controls = document.getElementById('pagination-controls');
+            
+            tbody.innerHTML = '';
+            
+            if (!data.history || data.history.length === 0) {
+                noHistory.classList.remove('hidden');
+                controls.classList.add('hidden');
+                return;
+            }
+
+            noHistory.classList.add('hidden');
+            controls.classList.remove('hidden');
+
+            data.history.forEach(item => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-gray-50 dark:hover:bg-slate-800/30 transition-colors';
+                tr.innerHTML = `
+                    <td class="px-6 py-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold text-xs">
+                                ${item.name ? item.name.charAt(0).toUpperCase() : '#'}
+                            </div>
+                            <div>
+                                <div class="text-sm font-bold text-gray-900 dark:text-white">${item.name || 'Unknown'}</div>
+                                <div class="text-[10px] font-mono text-gray-500">${item.number}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="px-6 py-4">
+                        <div class="text-xs text-gray-600 dark:text-gray-400">
+                            ${new Date(item.timestamp).toLocaleString()}
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('pagination-info').textContent = `Page ${data.page} of ${data.totalPages} (${data.total} total)`;
+            document.getElementById('prev-btn').disabled = data.page <= 1;
+            document.getElementById('next-btn').disabled = data.page >= data.totalPages;
+            
+            currentPage = data.page;
+
+        } catch (e) { console.error("Failed to load history", e); }
+    }
+
+    document.getElementById('prev-btn').onclick = () => loadHistory(currentPage - 1);
+    document.getElementById('next-btn').onclick = () => loadHistory(currentPage + 1);
+
+    document.getElementById('clear-history-btn').onclick = async () => {
+        if (!confirm('<%= t('clear_history') %>?')) return;
+        try {
+            await fetch('/api/migration-history/clear', { method: 'POST' });
+            loadHistory(1);
+        } catch (e) { alert("Failed to clear history"); }
+    }
+
+    loadHistory();
+</script>
+
+<%- include('../partials/footer') %>

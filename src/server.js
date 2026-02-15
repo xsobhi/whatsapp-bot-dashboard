@@ -20,6 +20,7 @@ const Bot = require("./models/Bot");
 const Schedule = require("./models/Schedule");
 const ExcludedMember = require("./models/ExcludedMember");
 const User = require("./models/User");
+const MigrationHistory = require("./models/MigrationHistory");
 
 // Middleware
 const { authMiddleware, JWT_SECRET } = require("./middleware/auth");
@@ -473,6 +474,45 @@ app.get("/", async (req, res) => {
         logs,
         stats
     });
+});
+
+app.get("/migration-history", (req, res) => {
+    res.render("pages/migration-history", { title: "Migration History", page: "migration-history" });
+});
+
+app.get("/api/migration-history", async (req, res) => {
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 20;
+        const skip = (page - 1) * limit;
+
+        const history = await MigrationHistory.find({ botId: req.bot._mongoId })
+            .sort({ timestamp: -1 })
+            .skip(skip)
+            .limit(limit);
+
+        const total = await MigrationHistory.countDocuments({ botId: req.bot._mongoId });
+
+        res.json({
+            history,
+            total,
+            page,
+            totalPages: Math.ceil(total / limit)
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post("/api/migration-history/clear", async (req, res) => {
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        await MigrationHistory.deleteMany({ botId: req.bot._mongoId });
+        res.json({ success: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
 app.get("/editor", (req, res) => {
