@@ -24,6 +24,7 @@
                         <% } else if(file === 'groups.txt') { %> <span class="trn" data-trn="target_groups">Target Groups</span>
                         <% } else if(file === 'message.txt') { %> <span class="trn" data-trn="message_content">Message Content</span>
                         <% } else if(file === 'source_groups.txt') { %> <span class="trn" data-trn="source_groups">Source Groups</span>
+                        <% } else if(file === 'refresh_groups.txt') { %> <span class="trn" data-trn="refresh_groups">Refresh Groups</span>
                         <% } else if(file === 'target_group.txt') { %> <span class="trn" data-trn="destination_group">Dest. Group</span>
                         <% } else { %> <%= file %> <% } %>
                     </h3>
@@ -34,6 +35,8 @@
                             <span class="trn" data-trn="desc_schedules">Configure broadcast timings.</span>
                         <% } else if(file === 'groups.txt') { %>
                             <span class="trn" data-trn="desc_groups">Define broadcast target groups.</span>
+                        <% } else if(file === 'refresh_groups.txt') { %>
+                            <span class="trn" data-trn="desc_refresh">Allowed groups for ! commands.</span>
                         <% } else { %>
                             <span class="trn" data-trn="desc_generic">Edit file content.</span>
                         <% } %>

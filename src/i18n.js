@@ -10,6 +10,7 @@ const translations = {
         message_content: "Message Content",
         menu_migration: "Migration",
         source_groups: "Source Groups",
+        refresh_groups: "Refresh Allowed Groups",
         destination_group: "Dest. Group",
         excluded_members: "Excluded Members",
         migration_history: "Migration History",
@@ -75,6 +76,11 @@ const translations = {
         saved: "Saved",
         saving: "Saving...",
         error: "Error",
+        desc_excluded: "Manage excluded members list.",
+        desc_schedules: "Configure broadcast timings.",
+        desc_groups: "Define broadcast target groups.",
+        desc_refresh: "Allowed groups for ! commands.",
+        desc_generic: "Edit file content.",
         
         // Specific Pages
         manage_schedules: "Manage Schedules",
@@ -161,6 +167,7 @@ const translations = {
         message_content: "محتوى الرسالة",
         menu_migration: "نقل الأعضاء",
         source_groups: "المجموعات المصدر",
+        refresh_groups: "مجموعات التحديث",
         destination_group: "المجموعة الهدف",
         excluded_members: "الأعضاء المستبعدين",
         migration_history: "سجل النقل",
@@ -226,6 +233,11 @@ const translations = {
         saved: "تم الحفظ",
         saving: "جاري الحفظ...",
         error: "خطأ",
+        desc_excluded: "إدارة قائمة الأعضاء المستبعدين.",
+        desc_schedules: "تكوين أوقات النشر.",
+        desc_groups: "تحديد المجموعات المستهدفة للنشر.",
+        desc_refresh: "المجموعات المسموح لها بأوامر !.",
+        desc_generic: "تعديل محتوى الملف.",
         
         // Specific Pages
         manage_schedules: "إدارة الجداول",

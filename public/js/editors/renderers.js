@@ -428,6 +428,6 @@ function renderVisual(data) {
     
     if (filename === 'schedules.json') renderSchedules(data);
     else if (filename === 'excluded_members.json') renderExcluded(data);
-    else if (filename === 'groups.txt' || filename === 'source_groups.txt') renderSimpleList(data, "Group Name");
+    else if (filename === 'groups.txt' || filename === 'source_groups.txt' || filename === 'refresh_groups.txt') renderSimpleList(data, "Group Name");
     else if (filename === 'target_group.txt') renderSingleInput(data, "Target Group");
 }

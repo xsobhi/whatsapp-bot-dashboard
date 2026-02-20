@@ -88,7 +88,7 @@ if (window.EDITOR_CONFIG) {
 
     } else {
         // Legacy Mode
-        const supportsVisual = filename.endsWith('.json') || ['groups.txt', 'source_groups.txt', 'target_group.txt'].includes(filename);
+        const supportsVisual = filename.endsWith('.json') || ['groups.txt', 'source_groups.txt', 'target_group.txt', 'refresh_groups.txt'].includes(filename);
         if (supportsVisual && toggleBtn) {
             toggleBtn.classList.remove('hidden');
             toggleBtn.classList.add('inline-flex');

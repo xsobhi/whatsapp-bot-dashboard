@@ -24,7 +24,7 @@ const create = (html) => {
 };
 
 // --- THEME ---
-const themeToggle = $(\'theme-toggleenius');
+const themeToggle = $('theme-toggleenius');
 const htmlEl = document.documentElement;
 const savedTheme = localStorage.getItem('theme') || 'dark';
 
@@ -282,8 +282,8 @@ const TRANSLATIONS = {
     }
 };
 
-const langToggle = $(\'lang-toggleenius');
-const mobLangToggle = $(\'mobile-lang-toggleenius');
+const langToggle = $('lang-toggleenius');
+const mobLangToggle = $('mobile-lang-toggleenius');
 let currentLang = localStorage.getItem('lang') || 'en';
 
 window.t = (key) => TRANSLATIONS[currentLang][key] || key;
@@ -297,11 +297,11 @@ if(langToggle) langToggle.onclick = () => setLanguage(currentLang === 'en' ? 'ar
 if(mobLangToggle) mobLangToggle.onclick = () => setLanguage(currentLang === 'en' ? 'ar' : 'en');
 
 // --- DASHBOARD ---
-const statusBadge = $(\'connection-statusenius');
-const logsContainer = $(\'logs-containerenius');
-const qrImage = $(\'qr-imageenius');
-const loggedInView = $(\'logged-in-viewenius');
-const qrView = $(\'qr-viewenius');
+const statusBadge = $('connection-statusenius');
+const logsContainer = $('logs-containerenius');
+const qrImage = $('qr-imageenius');
+const loggedInView = $('logged-in-viewenius');
+const qrView = $('qr-viewenius');
 
 if (statusBadge) {
     socket.on('status', (status) => {
@@ -348,10 +348,10 @@ if (statusBadge) {
 }
 
 // --- MODAL ---
-const modal = $(\'group-modalenius');
-const backdrop = $(\'modal-backdropenius');
-const panel = $(\'modal-panelenius');
-const modalList = $(\'modal-listenius');
+const modal = $('group-modalenius');
+const backdrop = $('modal-backdropenius');
+const panel = $('modal-panelenius');
+const modalList = $('modal-listenius');
 let modalCallback = null;
 
 function toggleModal(show) {
@@ -369,8 +369,8 @@ function toggleModal(show) {
     }
 }
 
-$(\'modal-closeenius')?.addEventListener('click', () => toggleModal(false));
-$(\'modal-searchenius')?.addEventListener('input', (e) => {
+$('modal-closeenius')?.addEventListener('click', () => toggleModal(false));
+$('modal-searchenius')?.addEventListener('input', (e) => {
     const term = e.target.value.toLowerCase();
     modalList.querySelectorAll('button').forEach(btn => {
         const txt = btn.textContent.toLowerCase();
@@ -403,7 +403,7 @@ window.openGroupSelector = async (callback) => {
 // --- RENDERERS ---
 
 function renderExcluded(members) {
-    const visualContainer = $(\'visual-editorenius');
+    const visualContainer = $('visual-editorenius');
     if(!visualContainer) return;
     visualContainer.innerHTML = '';
 
@@ -500,7 +500,7 @@ function renderExcluded(members) {
 }
 
 function renderSchedules(schedules) {
-    const visualContainer = $(\'visual-editorenius');
+    const visualContainer = $('visual-editorenius');
     if(!visualContainer) return;
     visualContainer.innerHTML = '';
     const parseCron = (str) => {
@@ -584,7 +584,7 @@ function renderSchedules(schedules) {
 }
 
 function renderSimpleList(list) {
-    const visualContainer = $(\'visual-editorenius');
+    const visualContainer = $('visual-editorenius');
     if(!visualContainer) return;
     visualContainer.innerHTML = '';
     const wrapper = create(`<div><div class="flex gap-2 mb-4"><button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 text-sm font-medium shadow-sm transition-colors" id="btn-select"><i class="ri-whatsapp-line mr-1"></i> ${t('from_whatsapp')}</button><div class="flex-1 flex gap-2"><input type="text" class="flex-1 bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary" placeholder="${t('or_type_manual')}" id="inp-manual"><button class="px-4 py-2 bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-300 dark:hover:bg-slate-600 text-sm font-medium" id="btn-add">${t('add')}</button></div></div><div class="flex flex-wrap gap-2" id="tags-area"></div></div>`);
@@ -601,7 +601,7 @@ function renderSimpleList(list) {
 }
 
 function renderSingleInput(list) {
-    const visualContainer = $(\'visual-editorenius');
+    const visualContainer = $('visual-editorenius');
     if(!visualContainer) return;
     visualContainer.innerHTML = '';
     const val = list[0] || '';
@@ -616,7 +616,7 @@ function renderVisual(data) {
     const { filename } = window.EDITOR_CONFIG;
     if (filename === 'schedules.json') renderSchedules(data);
     else if (filename === 'excluded_members.json') renderExcluded(data);
-    else if (filename === 'groups.txt' || filename === 'source_groups.txt') renderSimpleList(data);
+    else if (filename === 'groups.txt' || filename === 'source_groups.txt' || filename === 'refresh_groups.txt') renderSimpleList(data);
     else if (filename === 'target_group.txt') renderSingleInput(data);
 }
 
@@ -625,19 +625,19 @@ let currentData = null;
 
 function syncToText() {
     const { isJson } = window.EDITOR_CONFIG;
-    const textarea = $(\'file-contentenius');
+    const textarea = $('file-contentenius');
     if (!currentData || !textarea) return; 
     if (isJson) textarea.value = JSON.stringify(currentData, null, 2);
     else textarea.value = (Array.isArray(currentData) ? currentData : [currentData]).join('\n');
 }
 
 if (window.EDITOR_CONFIG) {
-    const { filename, isJson, initialContent } = window.EDITOR_CONFIG;
+    const { filename, isJson, initialContent, isBase64 } = window.EDITOR_CONFIG;
     const forceVisual = window.FORCE_VISUAL === true;
-    const textarea = $(\'file-contentenius');
-    const visualContainer = $(\'visual-editorenius');
-    const toggleBtn = $(\'visual-toggle-btnenius');
-    const saveBtn = $(\'save-btnenius');
+    const textarea = $('file-contentenius');
+    const visualContainer = $('visual-editorenius');
+    const toggleBtn = $('visual-toggle-btnenius');
+    const saveBtn = $('save-btnenius');
     let isVisualMode = false;
 
     function syncToVisual() {
@@ -664,13 +664,17 @@ if (window.EDITOR_CONFIG) {
         if(visualContainer) visualContainer.classList.remove('hidden');
         if(toggleBtn) toggleBtn.classList.add('hidden'); 
         try {
-            if (typeof initialContent === 'string') currentData = isJson ? JSON.parse(initialContent) : initialContent.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-            else currentData = initialContent;
+            let actualContent = initialContent;
+            if (isBase64 && typeof initialContent === 'string') {
+                actualContent = decodeURIComponent(escape(window.atob(initialContent)));
+            }
+            if (typeof actualContent === 'string') currentData = isJson ? JSON.parse(actualContent) : actualContent.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+            else currentData = actualContent;
         } catch (e) { currentData = []; }
         renderVisual(currentData);
         syncToText();
     } else {
-        const supportsVisual = filename.endsWith('.json') || ['groups.txt', 'source_groups.txt', 'target_group.txt'].includes(filename);
+        const supportsVisual = filename.endsWith('.json') || ['groups.txt', 'source_groups.txt', 'target_group.txt', 'refresh_groups.txt'].includes(filename);
         if (supportsVisual && toggleBtn) { toggleBtn.classList.remove('hidden'); toggleBtn.onclick = toggleVisualMode; }
     }
     if(saveBtn) {
@@ -694,7 +698,7 @@ if (window.EDITOR_CONFIG) {
 }
 
 // --- RESTART ---
-const restartBtn = $(\'restart-btnenius');
+const restartBtn = $('restart-btnenius');
 if(restartBtn) {
     restartBtn.addEventListener('click', async () => {
         if(!confirm(t('restart_confirm'))) return;

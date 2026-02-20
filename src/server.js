@@ -633,11 +633,11 @@ app.post("/api/files/:filename", async (req, res) => {
         } else if (filename === 'source_groups.txt') {
             botDoc.files.source_groups = content;
             await botDoc.save();
-        } else if (filename === 'refresh_groups.txt') {
-            botDoc.files.refresh_groups = content;
-            await botDoc.save();
         } else if (filename === 'target_group.txt') {
             botDoc.files.target_group = content;
+            await botDoc.save();
+        } else if (filename === 'refresh_groups.txt') {
+            botDoc.files.refresh_groups = content;
             await botDoc.save();
         } else if (filename === 'message.txt') {
             botDoc.files.message = content;
