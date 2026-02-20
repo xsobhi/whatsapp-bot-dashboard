@@ -5,6 +5,7 @@ const cron = require("node-cron");
 const config = require("./config");
 const utils = require("./utils");
 const logger = require("./logger");
+const { refreshPhoneNumber } = require("./refresh");
 
 // Models
 const Bot = require("./models/Bot");
@@ -118,6 +119,98 @@ class BotInstance {
             } catch (err) { this.log("error", "QR Error: " + err.message); }
         });
         
+        // Refresh Feature Message Handler
+        this.refreshRateLimits = new Map();
+        
+        this.client.on("message", async (msg) => {
+            try {
+                if (!msg.body || !msg.body.trim().startsWith("!")) return;
+                
+                const body = msg.body.trim();
+                const phone = utils.extractPhone ? utils.extractPhone(body) : body.match(/\b0\d{8,10}\b/)?.[0];
+                if (!phone) return;
+
+                const settings = await this.getSettings();
+                const botDoc = await Bot.findOne({ platformId: this.id });
+                if (!botDoc) return;
+
+                const chat = await msg.getChat();
+                let isAllowed = false;
+
+                const allowedGroups = botDoc.files.refresh_groups ? botDoc.files.refresh_groups.split('\n').map(g => g.trim()).filter(Boolean) : [];
+
+                if (chat.isGroup) {
+                    if (allowedGroups.includes(chat.name)) {
+                        isAllowed = true;
+                    }
+                } else {
+                    // It's a DM
+                    if (settings.enable_dm_refresh) {
+                        isAllowed = true;
+                    } else if (allowedGroups.length > 0) {
+                        // Check if the user is in any of the allowed groups
+                        const userContactId = msg.from;
+                        const allChats = await this.client.getChats();
+                        for (const gChat of allChats) {
+                            if (gChat.isGroup && allowedGroups.includes(gChat.name)) {
+                                const isMember = gChat.participants.some(p => p.id._serialized === userContactId);
+                                if (isMember) {
+                                    isAllowed = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!isAllowed) return;
+
+                // Rate limiting (3 per hour per user/group)
+                const fromId = msg.from;
+                const WINDOW_MS = 60 * 60 * 1000;
+                const MAX_PER_WINDOW = 3;
+                
+                const now = Date.now();
+                const curLimit = this.refreshRateLimits.get(fromId) || { count: 0, resetAt: now + WINDOW_MS };
+                
+                if (now > curLimit.resetAt) {
+                    curLimit.count = 0;
+                    curLimit.resetAt = now + WINDOW_MS;
+                }
+                
+                if (curLimit.count >= MAX_PER_WINDOW) {
+                    await msg.reply(`عذراً، لقد تجاوزت الحد المسموح به للتحديث (${MAX_PER_WINDOW} محاولات كل ساعة). يرجى المحاولة لاحقاً | ESIM & SIM HUNTER`);
+                    return;
+                }
+                
+                curLimit.count += 1;
+                this.refreshRateLimits.set(fromId, curLimit);
+
+                // Call the API
+                this.log("info", `Refreshing number ${phone} requested by ${fromId}`);
+                const baseUrl = process.env.BASE_URL || "https://rn.smilesim.net/";
+                const result = await refreshPhoneNumber(phone, baseUrl);
+
+                let reply;
+                if (result.status === "SUCCESS") {
+                  reply = `تم تحديث رقمك ${phone} بنجاح | ESIM & SIM HUNTER`;
+                } else if (result.status === "WAIT") {
+                  reply = `تم تحديث الرقم ${phone} قبل قليل، الرجاء الانتظار ثم المحاولة مرة أخرى | ESIM & SIM HUNTER`;
+                } else if (result.status === "BLOCKED") {
+                  reply = `تعذر تحديث الرقم ${phone} بسبب حظر/حماية الموقع. حاول لاحقاً | ESIM & SIM HUNTER`;
+                } else if (result.status === "HTTP_ERROR") {
+                  reply = `تعذر تحديث الرقم ${phone} بسبب خطأ في الاتصال (${result.http_status}) | ESIM & SIM HUNTER`;
+                } else {
+                  reply = `تعذر التأكد من نتيجة تحديث الرقم ${phone}. حاول لاحقاً | ESIM & SIM HUNTER`;
+                }
+
+                await msg.reply(reply);
+
+            } catch (err) {
+                this.log("error", "Refresh Message Error: " + err.message);
+            }
+        });
+
         this.client.on("loading_screen", (percent, message) => {
             this.updateStatus("loading");
         });

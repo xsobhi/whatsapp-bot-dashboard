@@ -585,6 +585,11 @@ app.get("/editor/:filename", async (req, res) => {
         data = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
         return res.render("pages/list", { page: "editor", filename, title: filename, data, listType: 'Source Groups' });
 
+    } else if (filename === 'refresh_groups.txt') {
+        content = botDoc.files.refresh_groups;
+        data = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+        return res.render("pages/list", { page: "editor", filename, title: "Refresh Groups", data, listType: 'Refresh Allowed Groups' });
+
     } else if (filename === 'target_group.txt') {
         content = botDoc.files.target_group;
         const lines = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
@@ -627,6 +632,9 @@ app.post("/api/files/:filename", async (req, res) => {
             await botDoc.save();
         } else if (filename === 'source_groups.txt') {
             botDoc.files.source_groups = content;
+            await botDoc.save();
+        } else if (filename === 'refresh_groups.txt') {
+            botDoc.files.refresh_groups = content;
             await botDoc.save();
         } else if (filename === 'target_group.txt') {
             botDoc.files.target_group = content;

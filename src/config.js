@@ -47,7 +47,8 @@ module.exports = {
     TARGET_GROUP: "target_group.txt",
     EXCLUDED_MEMBERS: "excluded_members.json",
     MIGRATION_STATE: "migration_state.json",
-    SCHEDULES: "schedules.json"
+    SCHEDULES: "schedules.json",
+    REFRESH_GROUPS: "refresh_groups.txt"
   },
 
   // Editables List (for UI)
@@ -57,6 +58,7 @@ module.exports = {
     "source_groups.txt",
     "target_group.txt",
     "excluded_members.json",
-    "schedules.json"
+    "schedules.json",
+    "refresh_groups.txt"
   ]
 };

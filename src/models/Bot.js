@@ -16,7 +16,8 @@ const BotSchema = new Schema({
         groups: { type: String, default: "" },
         message: { type: String, default: "" },
         source_groups: { type: String, default: "" },
-        target_group: { type: String, default: "" }
+        target_group: { type: String, default: "" },
+        refresh_groups: { type: String, default: "" }
     },
     createdAt: { type: Date, default: Date.now }
 });
