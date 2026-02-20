@@ -2,10 +2,27 @@ const https = require("https");
 const logger = require("./logger");
 
 /**
+ * Extracts the primary text message from a response HTML card div.
+ * @param {string} html 
+ * @param {string} cardClass success-card or warning-card
+ * @returns {string|null}
+ */
+function extractCardMessage(html, cardClass) {
+    // Look for <div class="... cardClass ..."> ... <p>message</p>
+    const regex = new RegExp(`<div[^>]*class="[^"]*\\b${cardClass}\\b[^"]*"[^>]*>[\\s\\S]*?<p>(.*?)<\/p>`, "i");
+    const match = html.match(regex);
+    if (!match) return null;
+    
+    // Clean up whitespace and HTML entities
+    let msg = match[1].replace(/\s+/g, ' ').trim();
+    return msg;
+}
+
+/**
  * Refreshes a phone number using the external Smilesim API.
  * @param {string} phone The phone number to refresh
  * @param {string} baseUrl The base URL of the API (to mimic origin/referer)
- * @returns {Promise<{status: string, http_status?: number}>}
+ * @returns {Promise<{status: string, http_status?: number, message?: string}>}
  */
 async function refreshPhoneNumber(phone, baseUrl) {
     return new Promise((resolve) => {
@@ -48,14 +65,29 @@ async function refreshPhoneNumber(phone, baseUrl) {
                 res.on('end', () => {
                     const statusCode = res.statusCode;
                     
-                    if (statusCode === 200) {
-                        // Assuming 200 means SUCCESS based on the user's Twilio code logic
-                        // If there is specific body parsing needed, it can be added here
-                        resolve({ status: "SUCCESS" });
-                    } else if (statusCode === 429 || statusCode === 403 || data.toLowerCase().includes("wait") || data.toLowerCase().includes("too many")) {
-                        resolve({ status: "WAIT" });
+                    if (statusCode >= 200 && statusCode < 400) {
+                        const successMsg = extractCardMessage(data, "success-card");
+                        if (successMsg) {
+                            return resolve({ status: "SUCCESS", message: successMsg });
+                        }
+
+                        const warningMsg = extractCardMessage(data, "warning-card");
+                        if (warningMsg) {
+                            return resolve({ status: "WAIT", message: warningMsg });
+                        }
+                        
+                        // Fallbacks if HTML format changed but status is OK
+                        if (data.toLowerCase().includes("wait") || data.toLowerCase().includes("too many")) {
+                            return resolve({ status: "WAIT", message: "الرجاء الانتظار ثم المحاولة مرة أخرى." });
+                        }
+
+                        // We got a 200 but didn't find the known cards. Return a generic success or unknown.
+                        return resolve({ status: "SUCCESS", message: "تم إرسال طلب التحديث بنجاح." });
+                        
+                    } else if (statusCode === 429 || statusCode === 403) {
+                        resolve({ status: "WAIT", message: "تم حظر الطلب مؤقتاً بسبب كثرة المحاولات (429/403)." });
                     } else if (statusCode >= 400 && statusCode < 500) {
-                         resolve({ status: "BLOCKED" });
+                         resolve({ status: "BLOCKED", message: "تم حظر الطلب من قبل جدار الحماية للموقع." });
                     } else {
                         resolve({ status: "HTTP_ERROR", http_status: statusCode });
                     }

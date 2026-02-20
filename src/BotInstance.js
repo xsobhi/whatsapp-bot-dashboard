@@ -193,11 +193,11 @@ class BotInstance {
 
                 let reply;
                 if (result.status === "SUCCESS") {
-                  reply = `تم تحديث رقمك ${phone} بنجاح | ESIM & SIM HUNTER`;
+                  reply = `${result.message || `تم تحديث رقمك ${phone} بنجاح`} | ESIM & SIM HUNTER`;
                 } else if (result.status === "WAIT") {
-                  reply = `تم تحديث الرقم ${phone} قبل قليل، الرجاء الانتظار ثم المحاولة مرة أخرى | ESIM & SIM HUNTER`;
+                  reply = `${result.message || `تم تحديث الرقم ${phone} قبل قليل، الرجاء الانتظار ثم المحاولة مرة أخرى`} | ESIM & SIM HUNTER`;
                 } else if (result.status === "BLOCKED") {
-                  reply = `تعذر تحديث الرقم ${phone} بسبب حظر/حماية الموقع. حاول لاحقاً | ESIM & SIM HUNTER`;
+                  reply = `${result.message || `تعذر تحديث الرقم ${phone} بسبب حظر/حماية الموقع. حاول لاحقاً`} | ESIM & SIM HUNTER`;
                 } else if (result.status === "HTTP_ERROR") {
                   reply = `تعذر تحديث الرقم ${phone} بسبب خطأ في الاتصال (${result.http_status}) | ESIM & SIM HUNTER`;
                 } else {
