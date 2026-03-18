@@ -30,6 +30,7 @@ function initializeClient() {
         client = new Client({
             authStrategy: new LocalAuth({ clientId: "client-v2" }),
             puppeteer: {
+                executablePath: '/usr/bin/chromium-browser', // <-- ADDED THIS LINE
                 headless: config.IS_HEADLESS,
                 args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-extensions", "--disable-dev-shm-usage", "--disable-accelerated-2d-canvas", "--no-first-run"],
             },
