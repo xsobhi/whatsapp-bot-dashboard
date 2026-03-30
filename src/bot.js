@@ -32,7 +32,16 @@ function initializeClient() {
             puppeteer: {
                 executablePath: '/usr/bin/chromium-browser', // <-- ADDED THIS LINE
                 headless: config.IS_HEADLESS,
-                args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-extensions", "--disable-dev-shm-usage", "--disable-accelerated-2d-canvas", "--no-first-run"],
+                args: [
+                "--no-sandbox", 
+                "--disable-setuid-sandbox", 
+                "--disable-extensions", 
+                "--disable-dev-shm-usage", 
+                "--disable-accelerated-2d-canvas", 
+                "--no-first-run",
+                "--no-zygote",          // <--- Add this
+                "--single-process"      // <--- Add this (crucial for ARM)
+            ]
             },
         });
         setupEvents();
