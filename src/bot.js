@@ -31,18 +31,17 @@ function initializeClient() {
         client = new Client({
             authStrategy: new LocalAuth({ clientId: "client-v2" }),
             puppeteer: {
-                executablePath: '/usr/bin/chromium-browser', // <-- ADDED THIS LINE
-                headless: config.IS_HEADLESS,
+                executablePath: '/usr/bin/chromium-browser',
+                headless: true,
                 args: [
-                "--no-sandbox", 
-                "--disable-setuid-sandbox", 
-                "--disable-extensions", 
-                "--disable-dev-shm-usage", 
-                "--disable-accelerated-2d-canvas", 
-                "--no-first-run",
-                "--no-zygote",          // <--- Add this
-                "--single-process"      // <--- Add this (crucial for ARM)
-            ]
+                    "--no-sandbox",
+                    "--disable-setuid-sandbox",
+                    "--disable-dev-shm-usage",
+                    "--no-first-run",
+                    "--no-zygote",
+                    "--single-process",
+                    `--user-data-dir=/home/ubuntu/whatsapp-bot/.wwebjs_auth/session-${clientId}` // <--- ADD THIS
+                ]
             },
         });
         setupEvents();
