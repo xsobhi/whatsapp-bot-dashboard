@@ -26,6 +26,7 @@ function init(socketIo) {
 function initializeClient() {
     if (isRestarting) return;
     logger.info("Initializing WhatsApp Client...");
+    process.env.PUPPETEER_EXECUTABLE_PATH = '/usr/bin/chromium-browser';
     try {
         client = new Client({
             authStrategy: new LocalAuth({ clientId: "client-v2" }),
