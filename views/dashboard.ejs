@@ -6,7 +6,7 @@
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl font-bold text-gray-900 dark:text-white"><%= t('dashboard_title') %></h1>
-            <p class="text-gray-500 dark:text-dark-muted text-sm mt-1"><%= t('dashboard_desc') %></p>
+            <p class="text-gray-500 dark:text-dark-muted text-sm mt-1"><%= currentBot && currentBot.platform === 'telegram' ? 'Overview of your Telegram session status and activity.' : t('dashboard_desc') %></p>
         </div>
         
         <div>
@@ -70,7 +70,7 @@
                         </div>
                         <div>
                             <h3 class="text-lg font-bold text-gray-900 dark:text-white"><%= t('system_online') %></h3>
-                            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1"><%= t('bot_running') %></p>
+                            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1"><%= currentBot && currentBot.platform === 'telegram' ? 'The Telegram user session is authenticated and connected.' : t('bot_running') %></p>
                         </div>
                         <div class="w-full h-px bg-gray-100 dark:bg-gray-800 my-2"></div>
                         <div class="flex items-center gap-2 text-xs text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20 px-3 py-1.5 rounded-full font-medium">
@@ -85,7 +85,7 @@
                                 <i class="ri-qr-code-line text-3xl"></i>
                             </div>
                             <h4 class="font-bold text-gray-900 dark:text-white"><%= t('scan_qr') %></h4>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('qr_instruction') %></p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= currentBot && currentBot.platform === 'telegram' ? 'Open Telegram on your phone and scan this login QR from Settings > Devices.' : t('qr_instruction') %></p>
                         </div>
                         
                         <div class="relative mx-auto w-48 h-48 bg-white p-2 rounded-xl border border-gray-200 shadow-sm">
@@ -114,8 +114,9 @@
                     </button>
                 </div>
                 
-                <div id="logs-container" class="flex-1 overflow-y-auto p-4 font-mono text-xs space-y-1.5 bg-[#0d1117] text-gray-300 min-h-[400px]">
-                    <% logs.forEach(function(log) { %>
+                <div id="logs-container" class="flex-1 overflow-y-auto p-4 font-mono text-xs space-y-1.5 bg-[#0d1117] text-gray-300 h-[500px]">
+                    <% if (typeof logs !== 'undefined') { %>
+                        <% logs.forEach(function(log) { %>
                         <div class="log-entry flex items-start gap-3 pb-1 border-b border-gray-800/50 last:border-0 hover:bg-white/5 px-2 -mx-2 rounded">
                             <span class="text-gray-500 whitespace-nowrap mt-0.5 select-none w-16 text-right"><%= log.time %></span>
                             <span class="break-all flex-1 <%= log.type === 'error' ? 'text-red-400' : log.type === 'warn' ? 'text-yellow-400' : log.type === 'success' ? 'text-green-400' : 'text-blue-300' %>">

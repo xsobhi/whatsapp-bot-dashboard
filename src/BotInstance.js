@@ -2,6 +2,9 @@ const { Client, LocalAuth, MessageMedia } = require("whatsapp-web.js");
 const qrcode = require("qrcode-terminal");
 const QRCode = require("qrcode");
 const cron = require("node-cron");
+const fs = require("fs");
+const path = require("path");
+const { execSync } = require("child_process");
 const config = require("./config");
 const utils = require("./utils");
 const logger = require("./logger");
@@ -27,6 +30,7 @@ class BotInstance {
         this.id = botData.platformId; // e.g. bot_123 - used for clientId
         this._mongoId = botData._id; // ObjectId - used for refs
         this.name = botData.name;
+        this.platform = botData.platform || "whatsapp";
         this.io = io;
         this.client = null;
         this.lastQrCode = null;
@@ -40,6 +44,69 @@ class BotInstance {
         this.backupTasks = [];
     }
 
+    normalizeScheduleEntries(schedules, botDoc) {
+        const fallbackMessage = botDoc?.files?.message || "";
+        const normalized = [];
+
+        for (const schedule of schedules) {
+            const cronList = Array.isArray(schedule.cron) ? schedule.cron.filter(Boolean) : [];
+            const baseName = schedule.name || "";
+            const enabled = schedule.enabled !== false;
+            const message = schedule.message || fallbackMessage;
+
+            if (schedule.group) {
+                normalized.push({
+                    _id: schedule._id,
+                    name: baseName,
+                    group: schedule.group,
+                    cron: cronList,
+                    message,
+                    enabled
+                });
+                continue;
+            }
+
+            const legacyGroups = Array.isArray(schedule.groups) ? schedule.groups.filter(Boolean) : [];
+            for (const group of legacyGroups) {
+                normalized.push({
+                    _id: schedule._id,
+                    name: baseName || group,
+                    group,
+                    cron: cronList,
+                    message,
+                    enabled
+                });
+            }
+        }
+
+        return normalized;
+    }
+
+    getSessionDir() {
+        return path.join(process.cwd(), "bots_auth", `session-${this.id}`);
+    }
+
+    cleanupBrowserSession() {
+        const sessionDir = this.getSessionDir();
+        const escapedDir = sessionDir.replace(/(["\\$`])/g, "\\$1");
+
+        try {
+            execSync(`pkill -f "${escapedDir}"`, { stdio: "ignore" });
+            this.log("info", `Cleaned stale Chromium processes for ${this.id}`);
+        } catch (e) {}
+
+        for (const lockName of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) {
+            const lockPath = path.join(sessionDir, lockName);
+            try {
+                if (fs.existsSync(lockPath)) {
+                    fs.rmSync(lockPath, { force: true });
+                }
+            } catch (e) {
+                this.log("warn", `Failed removing ${lockName}: ${e.message}`);
+            }
+        }
+    }
+
     init() {
         this.log("info", "Initializing...");
         this.initializeClient();
@@ -49,11 +116,28 @@ class BotInstance {
         if (this.isRestarting) return;
         
         try {
+            this.cleanupBrowserSession();
             this.client = new Client({
                 authStrategy: new LocalAuth({ clientId: this.id, dataPath: "bots_auth" }),
                 puppeteer: {
+                    executablePath: "/usr/bin/chromium-browser",
                     headless: config.IS_HEADLESS,
-                    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-extensions", "--disable-dev-shm-usage", "--disable-accelerated-2d-canvas", "--no-first-run"],
+                    env: {
+                        ...process.env,
+                        DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS || "/dev/null"
+                    },
+                    args: [
+                        "--no-sandbox",
+                        "--disable-setuid-sandbox",
+                        "--disable-extensions",
+                        "--disable-dev-shm-usage",
+                        "--disable-accelerated-2d-canvas",
+                        "--disable-gpu",
+                        "--disable-software-rasterizer",
+                        "--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints,PaintHolding",
+                        "--no-first-run",
+                        "--no-zygote"
+                    ],
                 },
             });
             this.setupEvents();
@@ -78,6 +162,8 @@ class BotInstance {
                 await this.client.destroy();
             }
         } catch (err) { this.log("error", "Destroy Error: " + err.message); }
+
+        this.cleanupBrowserSession();
         
         this.client = null;
         this.lastQrCode = null;
@@ -315,24 +401,34 @@ class BotInstance {
         }
 
         try {
+            const botDoc = await Bot.findOne({ platformId: this.id });
+            if (!botDoc) return;
+
             const schedules = await Schedule.find({ botId: this._mongoId, enabled: true });
-            
-            schedules.forEach((schedule) => {
+            const scheduleEntries = this.normalizeScheduleEntries(schedules, botDoc)
+                .filter(schedule => schedule.enabled && schedule.group && schedule.message && schedule.cron.length > 0);
+
+            scheduleEntries.forEach((schedule) => {
                 schedule.cron.forEach((time) => {
                     const task = cron.schedule(time, async () => {
                         // Re-check enablement at runtime
                         const currentSettings = await this.getSettings();
                         if (!(currentSettings.enable_broadcasts ?? config.ENABLE_BROADCASTS)) return;
-                        
-                        const botDoc = await Bot.findOne({ platformId: this.id });
-                        if (!botDoc) return;
-                        
-                        const msg = botDoc.files.message;
-                        const allGroupsList = botDoc.files.groups.split('\n').filter(l => l.trim().length > 0);
 
-                        let targets = schedule.groups.includes("*") ? allGroupsList : schedule.groups.filter(g => allGroupsList.includes(g));
-                        
-                        if (targets.length > 0 && msg) await this.broadcastToGroups(targets, msg);
+                        if (schedule.group === "*") {
+                            const chats = await this.getChatsSafe();
+                            const allGroupsList = chats
+                                .filter(chat => chat.isGroup)
+                                .map(chat => chat.name)
+                                .filter(Boolean);
+
+                            if (allGroupsList.length > 0) {
+                                await this.broadcastToGroups(allGroupsList, schedule.message);
+                            }
+                            return;
+                        }
+
+                        await this.broadcastToGroups([schedule.group], schedule.message);
                     }, { scheduled: true, timezone: settings.timezone || config.TIMEZONE });
                     this.broadcastTasks.push(task);
                 });
@@ -403,29 +499,6 @@ class BotInstance {
                 return;
             }
             
-            let state = await MigrationState.findOne({ botId: this._mongoId });
-            if (!state) {
-                state = new MigrationState({ botId: this._mongoId, dailyCount: 0, processedIds: [] });
-            }
-            
-            const today = new Date().toISOString().split("T")[0];
-            if (state.lastRun !== today) { state.dailyCount = 0; state.lastRun = today; }
-            
-            if (state.dailyCount >= maxDaily) {
-                this.log("warn", `Migration: Daily limit reached (${maxDaily})`);
-                await state.save();
-                return;
-            }
-
-            // Calculate equal distribution
-            const remainingRuns = utils.getRemainingRunsToday(sched);
-            const batchSize = Math.floor((maxDaily - state.dailyCount) / remainingRuns);
-
-            if (batchSize <= 0 && state.dailyCount < maxDaily && remainingRuns > 1) {
-                this.log("info", "Migration: Skipping this run to balance distribution.");
-                return;
-            }
-
             const botDoc = await Bot.findOne({ platformId: this.id });
             if (!botDoc) return;
 
@@ -437,22 +510,54 @@ class BotInstance {
                 return;
             }
 
+            let state = await MigrationState.findOne({ botId: this._mongoId, targetGroup: targetName });
+            if (!state) {
+                state = new MigrationState({ botId: this._mongoId, targetGroup: targetName, dailyCount: 0, processedIds: [] });
+            }
+            
+            const today = new Date().toISOString().split("T")[0];
+            if (state.lastRun !== today) { state.dailyCount = 0; state.lastRun = today; }
+            
+            if (state.dailyCount >= maxDaily) {
+                this.log("warn", `Migration: Daily limit reached (${maxDaily}) for ${targetName}`);
+                await state.save();
+                return;
+            }
+
+            const remainingRuns = utils.getRemainingRunsToday(sched);
+            const batchSize = Math.max(1, Math.floor((maxDaily - state.dailyCount) / remainingRuns));
+
             const excludedDocs = await ExcludedMember.find({ botId: this._mongoId });
             const excludedNumbers = new Set(excludedDocs.map(e => e.number));
 
             const chats = await this.getChatsSafe();
-            const targetGroup = chats.find(c => c.isGroup && c.name === targetName);
+            let targetGroup = chats.find(c => c.isGroup && c.name === targetName);
             if (!targetGroup) {
                 this.log("error", `Migration: Target group "${targetName}" not found on WhatsApp.`);
                 return;
             }
 
+            // Ensure target participants are loaded
+            if (!targetGroup.participants || targetGroup.participants.length === 0) {
+                try {
+                    targetGroup = await this.client.getChatById(targetGroup.id._serialized);
+                } catch (e) {
+                    this.log("warn", `Migration: Could not fetch participants for target group: ${e.message}`);
+                }
+            }
+
             // Get Candidates
             let candidates = new Set();
             for (const name of sourceNames) {
-                const group = chats.find(c => c.isGroup && c.name === name);
+                let group = chats.find(c => c.isGroup && c.name === name);
                 if (group) {
-                    if (group.participants) {
+                    if (!group.participants || group.participants.length === 0) {
+                        try {
+                            group = await this.client.getChatById(group.id._serialized);
+                        } catch (e) {}
+                    }
+
+                    if (group.participants && group.participants.length > 0) {
                         // Ignore first N members
                         const participants = group.participants.slice(ignoreFirstN);
                         participants.forEach(p => { 
@@ -471,7 +576,7 @@ class BotInstance {
                 return;
             }
 
-            const targetMemberIds = new Set(targetGroup.participants.map(p => p.id._serialized));
+            const targetMemberIds = new Set((targetGroup.participants || []).map(p => p.id._serialized));
             const finalIds = Array.from(candidates).filter(id => {
                 const num = id.replace("@c.us", "");
                 // Palestinian/Israeli numbers as per original logic
@@ -480,12 +585,12 @@ class BotInstance {
             });
 
             if (finalIds.length === 0) {
-                this.log("info", "Migration: No new eligible members found to add.");
+                this.log("info", `Migration: No new eligible members found (Total candidates: ${candidates.size}).`);
                 return;
             }
 
-            const finalBatchSize = Math.min(batchSize || 1, finalIds.length, maxDaily - state.dailyCount);
-            this.log("info", `Migration: Processing batch of ${finalBatchSize} (Remaining runs today: ${remainingRuns})`);
+            const finalBatchSize = Math.min(batchSize, finalIds.length, maxDaily - state.dailyCount);
+            this.log("info", `Migration: Processing batch of ${finalBatchSize} (Remaining runs today: ${remainingRuns}, Eligible: ${finalIds.length})`);
 
             let added = 0;
             for (let i = 0; i < finalIds.length && added < finalBatchSize; i++) {

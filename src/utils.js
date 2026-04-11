@@ -71,8 +71,10 @@ function saveMigrationState(stateFile, state) {
 function getRemainingRunsToday(cronString) {
   try {
     const parts = cronString.trim().split(/\s+/);
-    if (parts.length < 2) return 1;
-    const hourPart = parts[1];
+    if (parts.length < 5) return 1;
+    // Standard cron (5 parts): min hour day month day-of-week
+    // Node-cron (6 parts): sec min hour day month day-of-week
+    const hourPart = parts.length === 6 ? parts[2] : parts[1];
     const now = new Date();
     const currentHour = now.getHours();
     
@@ -92,8 +94,6 @@ function getRemainingRunsToday(cronString) {
     if (hours.length === 0) return 1;
     hours.sort((a, b) => a - b);
     
-    // We count how many scheduled hours are still to come today, including the current hour
-    // since this is typically called during an execution.
     const remaining = hours.filter(h => h >= currentHour).length;
     return Math.max(1, remaining);
   } catch (e) {
