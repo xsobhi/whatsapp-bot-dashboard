@@ -522,7 +522,20 @@ class BotInstance {
 
             let state = await MigrationState.findOne({ botId: this._mongoId, targetGroup: targetName });
             if (!state) {
-                state = new MigrationState({ botId: this._mongoId, targetGroup: targetName, dailyCount: 0, processedIds: [] });
+                try {
+                    state = new MigrationState({ botId: this._mongoId, targetGroup: targetName, dailyCount: 0, processedIds: [] });
+                    await state.save();
+                } catch (e) {
+                    if (e.code === 11000) {
+                        state = await MigrationState.findOne({ botId: this._mongoId, targetGroup: targetName });
+                        if (!state) {
+                            this.log("error", `Migration: Unable to create or retrieve MigrationState: ${e.message}`);
+                            return;
+                        }
+                    } else {
+                        throw e;
+                    }
+                }
             }
             
             const today = new Date().toISOString().split("T")[0];
