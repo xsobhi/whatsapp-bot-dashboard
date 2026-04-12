@@ -523,8 +523,11 @@ class BotInstance {
             let state = await MigrationState.findOne({ botId: this._mongoId, targetGroup: targetName });
             if (!state) {
                 try {
-                    state = new MigrationState({ botId: this._mongoId, targetGroup: targetName, dailyCount: 0, processedIds: [] });
-                    await state.save();
+                    state = await MigrationState.findOneAndUpdate(
+                        { botId: this._mongoId, targetGroup: targetName },
+                        { botId: this._mongoId, targetGroup: targetName, dailyCount: 0, processedIds: [] },
+                        { upsert: true, new: true }
+                    );
                 } catch (e) {
                     if (e.code === 11000) {
                         state = await MigrationState.findOne({ botId: this._mongoId, targetGroup: targetName });
