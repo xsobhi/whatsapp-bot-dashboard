@@ -625,7 +625,16 @@ class BotInstance {
                 try {
                     const name = await this.getContactSafe(id);
                     this.log("info", `Adding: ${name} (${id.split('@')[0]})`);
-                    await targetGroup.addParticipants([id]);
+                    
+                    // Refresh targetGroup reference before each operation to prevent detached frame errors
+                    let freshTargetGroup = targetGroup;
+                    try {
+                        freshTargetGroup = await this.client.getChatById(targetGroup.id._serialized);
+                    } catch (e) {
+                        this.log("warn", `Failed to refresh target group reference: ${e.message}. Using cached reference.`);
+                    }
+                    
+                    await freshTargetGroup.addParticipants([id]);
                     
                     state.processedIds.push(id);
                     state.dailyCount++;
