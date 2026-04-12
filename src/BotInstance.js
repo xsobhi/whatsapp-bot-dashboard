@@ -497,6 +497,12 @@ class BotInstance {
 
     async processDailyMigration() {
         try {
+            // Guard: Don't run migration if client isn't ready
+            if (!this.client || !this.client.pupPage) {
+                if (config.IS_DEBUG) this.log("info", "Migration skipped: WhatsApp client not ready");
+                return;
+            }
+
             const settings = await this.getSettings();
             const isEnabled = settings.enable_member_migration ?? config.ENABLE_MEMBER_MIGRATION;
             const maxDaily = settings.max_daily_additions || config.MAX_DAILY_ADDITIONS;
