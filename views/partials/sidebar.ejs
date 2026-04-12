@@ -6,10 +6,10 @@
         <button id="bot-switcher-btn" class="w-full h-16 flex items-center px-6 border-b border-gray-200 dark:border-dark-border justify-between hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors cursor-pointer">
             <div class="flex items-center gap-2 text-primary font-bold text-base tracking-tight">
                 <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                    <i class="ri-whatsapp-line text-xl"></i>
+                    <i class="<%= currentBot && currentBot.platform === 'telegram' ? 'ri-telegram-line' : 'ri-whatsapp-line' %> text-xl"></i>
                 </div>
                 <div class="flex flex-col items-start leading-none">
-                    <span class="text-sm text-gray-400 font-normal text-xs uppercase tracking-wider">WA System</span>
+                    <span class="text-sm text-gray-400 font-normal text-xs uppercase tracking-wider"><%= currentBot && currentBot.platform === 'telegram' ? 'Telegram' : 'WhatsApp' %></span>
                     <span class="truncate max-w-[120px]"><%= currentBot ? currentBot.name : t('select_bot') || 'Select Bot' %></span>
                 </div>
             </div>
@@ -22,7 +22,7 @@
                     <i class="ri-add-line text-xl"></i>
                 </div>
                 <div class="flex flex-col items-start leading-none">
-                    <span class="text-sm text-gray-400 font-normal text-xs uppercase tracking-wider">WA System</span>
+                    <span class="text-sm text-gray-400 font-normal text-xs uppercase tracking-wider">Bot System</span>
                     <span class="truncate max-w-[120px]"><%= t('create_bot_btn') %></span>
                 </div>
             </div>
@@ -37,7 +37,7 @@
                     <% allBots.forEach(bot => { %>
                         <div class="flex items-center gap-1 group/item">
                             <button onclick="switchBot('<%= bot.id %>')" class="flex-1 flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors <%= (currentBot && currentBot.id === bot.id) ? 'bg-primary/10 text-primary' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-slate-700' %>">
-                                <span class="truncate"><%= bot.name %></span>
+                                <span class="truncate flex items-center gap-2"><i class="<%= bot.platform === 'telegram' ? 'ri-telegram-line' : 'ri-whatsapp-line' %>"></i><%= bot.name %></span>
                                 <% if (currentBot && currentBot.id === bot.id) { %> <i class="ri-check-line"></i> <% } %>
                             </button>
                             <button onclick="deleteBot('<%= bot.id %>', '<%= bot.name %>')" class="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors opacity-0 group-hover/item:opacity-100" title="<%= t('delete') %>">
@@ -80,6 +80,16 @@
                         <label class="block text-gray-700 dark:text-gray-300 text-sm font-semibold mb-2">Bot Name</label>
                         <input type="text" id="newBotName" class="w-full px-4 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary dark:text-white" placeholder="My Awesome Bot" onkeypress="if(event.key === 'Enter') confirmCreateBot()">
                     </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 dark:text-gray-300 text-sm font-semibold mb-2">Platform</label>
+                        <select id="newBotPlatform" class="w-full px-4 py-2 bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary dark:text-white">
+                            <option value="whatsapp">WhatsApp</option>
+                            <option value="telegram">Telegram</option>
+                        </select>
+                    </div>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 mb-4">
+                        Telegram QR login uses a Telegram user session. It will reuse credentials and session data from <code>/home/ubuntu/telegram-bot</code> when available.
+                    </p>
                     <div class="flex justify-end gap-3">
                          <button onclick="closeCreateBotModal()" class="px-4 py-2 text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-slate-800 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors font-medium text-sm">
                             <%= t('cancel') %>
@@ -142,8 +152,10 @@
             if(modal) {
                 // Reset state
                 const input = document.getElementById('newBotName');
+                const platform = document.getElementById('newBotPlatform');
                 const modalContent = modal.querySelector('.bg-white'); // The inner card
                 input.value = '';
+                if (platform) platform.value = 'whatsapp';
                 input.classList.remove('shake-animation');
                 modalContent.classList.remove('shake-animation');
                 
@@ -162,6 +174,7 @@
 
         async function confirmCreateBot() {
             const nameInput = document.getElementById('newBotName');
+            const platformInput = document.getElementById('newBotPlatform');
             const name = nameInput.value.trim();
             const modalContent = document.querySelector('#createBotModal .bg-white');
             
@@ -176,7 +189,7 @@
                 const res = await fetch('/api/bots', { 
                     method: 'POST', 
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name }) 
+                    body: JSON.stringify({ name, platform: platformInput.value }) 
                 });
                 const data = await res.json();
                 if(data.success) {
@@ -249,11 +262,11 @@
                 <i class="ri-calendar-event-line text-lg"></i>
                 <span class="font-medium"><%= t('schedules') %></span>
             </a>
-            <a href="/editor/groups.txt" class="flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors <%= (typeof filename !== 'undefined' && filename === 'groups.txt') ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-dark-muted hover:bg-gray-100 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white' %>">
+            <a href="/editor/schedules.json" class="flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors <%= (typeof filename !== 'undefined' && filename === 'schedules.json') ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-dark-muted hover:bg-gray-100 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white' %>">
                 <i class="ri-group-line text-lg"></i>
                 <span class="font-medium"><%= t('target_groups') %></span>
             </a>
-            <a href="/editor/message.txt" class="flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors <%= (typeof filename !== 'undefined' && filename === 'message.txt') ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-dark-muted hover:bg-gray-100 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white' %>">
+            <a href="/editor/schedules.json" class="flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors <%= (typeof filename !== 'undefined' && filename === 'schedules.json') ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400' : 'text-gray-600 dark:text-dark-muted hover:bg-gray-100 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white' %>">
                 <i class="ri-chat-3-line text-lg"></i>
                 <span class="font-medium"><%= t('message_content') %></span>
             </a>

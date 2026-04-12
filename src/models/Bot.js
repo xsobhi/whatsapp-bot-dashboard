@@ -4,6 +4,7 @@ const Schema = mongoose.Schema;
 
 const BotSchema = new Schema({
     name: { type: String, required: true },
+    platform: { type: String, enum: ['whatsapp', 'telegram'], default: 'whatsapp' },
     platformId: { type: String, required: true, unique: true }, 
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true }, // Linked to User
     status: { type: String, default: 'disconnected' },

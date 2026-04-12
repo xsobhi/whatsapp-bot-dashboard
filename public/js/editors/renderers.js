@@ -161,6 +161,12 @@ function renderSchedules(schedules) {
     const visualContainer = getVisualContainer();
     if(!visualContainer) return;
     visualContainer.innerHTML = '';
+    const esc = (value) => String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 
     const parseCron = (str) => {
         // Handle "M H * * *" format (M=minute, H=hour)
@@ -175,12 +181,16 @@ function renderSchedules(schedules) {
 
     const addBtn = create(`<button class="w-full py-3 border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-xl text-gray-500 hover:border-primary hover:text-primary transition-colors flex items-center justify-center gap-2 font-medium mb-4"><i class="ri-add-line"></i> ${t('add_schedule')}</button>`);
     addBtn.onclick = () => { 
-        schedules.push({ name: "New Schedule", cron: ["0 8 * * *"], groups: [], enabled: true }); 
+        schedules.push({ name: "New Schedule", group: "", message: "", cron: ["0 8 * * *"], enabled: true }); 
         renderSchedules(schedules); 
     };
     visualContainer.appendChild(addBtn);
 
     schedules.forEach((sch, idx) => {
+        if (!sch.group && Array.isArray(sch.groups) && sch.groups.length > 0) {
+            sch.group = sch.groups[0];
+        }
+        if (!sch.message) sch.message = '';
         // Default enabled if undefined
         if (sch.enabled === undefined) sch.enabled = true;
 
@@ -194,7 +204,7 @@ function renderSchedules(schedules) {
                         </div>
                         <div class="truncate">
                             <h4 class="font-bold text-gray-900 dark:text-white text-sm truncate sch-title">${sch.name || t('schedule_name')}</h4>
-                            <p class="text-xs text-gray-500 dark:text-gray-400 truncate count-text">${(sch.cron||[]).length} times • ${(sch.groups||[]).length} groups</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 truncate count-text">${(sch.cron||[]).length} times • ${sch.group || t('no_group_selected')}</p>
                         </div>
                     </div>
                     
@@ -219,8 +229,13 @@ function renderSchedules(schedules) {
                         <label class="block text-xs font-bold text-gray-500 uppercase mb-1.5 tracking-wider">${t('schedule_name')}</label>
                         <div class="relative">
                             <i class="ri-edit-line absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 rtl:right-3 rtl:left-auto"></i>
-                            <input type="text" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-lg pl-10 rtl:pr-10 rtl:pl-4 pr-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all sch-name-inp" value="${sch.name || ''}">
+                            <input type="text" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-lg pl-10 rtl:pr-10 rtl:pl-4 pr-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all sch-name-inp" value="${esc(sch.name || '')}">
                         </div>
+                    </div>
+
+                    <div class="mb-5">
+                        <label class="block text-xs font-bold text-gray-500 uppercase mb-1.5 tracking-wider">${t('broadcast_message')}</label>
+                        <textarea class="w-full min-h-[140px] bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-sm focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all sch-message-inp" placeholder="${t('broadcast_message_placeholder')}">${esc(sch.message || '')}</textarea>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -232,11 +247,11 @@ function renderSchedules(schedules) {
                             </button>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-gray-500 uppercase mb-2 tracking-wider">${t('target_groups_label')}</label>
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-2 tracking-wider">${t('target_group_label')}</label>
                             <div class="bg-gray-50 dark:bg-dark-bg border border-gray-200 dark:border-gray-700 rounded-lg p-3 min-h-[140px] flex flex-col">
                                 <div class="flex-1 flex flex-col justify-start grp-container"></div>
                                 <button class="mt-2 text-xs font-medium text-primary hover:bg-blue-50 dark:hover:bg-blue-900/20 py-1.5 rounded-lg transition-colors add-grp-btn text-center border border-transparent hover:border-blue-200 dark:hover:border-blue-800">
-                                    <i class="ri-group-line mr-1"></i> ${t('select_groups')}
+                                    <i class="ri-group-line mr-1"></i> ${t('select_group')}
                                 </button>
                             </div>
                         </div>
@@ -254,6 +269,7 @@ function renderSchedules(schedules) {
         const iconBox = item.querySelector('.icon-box');
         const toggleBtn = item.querySelector('.toggle-btn');
         const deleteBtn = item.querySelector('.del-btn');
+        const messageInput = item.querySelector('.sch-message-inp');
 
         // Toggle Expand
         const toggleExpand = () => {
@@ -275,6 +291,9 @@ function renderSchedules(schedules) {
         nameInput.oninput = (e) => {
             sch.name = e.target.value;
             titleText.textContent = sch.name || t('schedule_name');
+        };
+        messageInput.oninput = (e) => {
+            sch.message = e.target.value;
         };
 
         // Enable/Disable Toggle
@@ -304,7 +323,7 @@ function renderSchedules(schedules) {
 
         const timesListEl = item.querySelector('.times-list');
         const updateCount = () => {
-            item.querySelector('.count-text').textContent = `${(sch.cron||[]).length} times • ${(sch.groups||[]).length} groups`;
+            item.querySelector('.count-text').textContent = `${(sch.cron||[]).length} times • ${sch.group || t('no_group_selected')}`;
         };
 
         const renderTimes = () => {
@@ -316,11 +335,11 @@ function renderSchedules(schedules) {
                         ${parsed.type === 'time' ? 
                             `<div class="relative flex-1">
                                 <i class="ri-time-line absolute left-2 top-1/2 -translate-y-1/2 text-gray-400 text-xs"></i>
-                                <input type="time" class="w-full bg-transparent pl-7 pr-2 py-1 text-sm outline-none font-medium text-gray-700 dark:text-gray-200 time-inp" value="${parsed.value}">
+                                <input type="time" class="w-full bg-transparent pl-7 pr-2 py-1 text-sm outline-none font-medium text-gray-700 dark:text-gray-200 time-inp" value="${esc(parsed.value)}">
                              </div>` : 
                             `<div class="relative flex-1">
                                 <i class="ri-code-s-slash-line absolute left-2 top-1/2 -translate-y-1/2 text-amber-500 text-xs"></i>
-                                <input type="text" class="w-full bg-transparent pl-7 pr-2 py-1 text-xs font-mono outline-none text-amber-600 dark:text-amber-500 raw-inp" value="${parsed.value}">
+                                <input type="text" class="w-full bg-transparent pl-7 pr-2 py-1 text-xs font-mono outline-none text-amber-600 dark:text-amber-500 raw-inp" value="${esc(parsed.value)}">
                              </div>`
                         }
                         <button class="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/10 rounded-md transition-colors del-time-btn"><i class="ri-close-line"></i></button>
@@ -339,21 +358,27 @@ function renderSchedules(schedules) {
         // Groups Logic (Existing logic reused)
         const tagContainer = item.querySelector('.grp-container');
         const renderTags = () => {
-            if(!sch.groups || sch.groups.length === 0) {
+            if(!sch.group) {
                 tagContainer.innerHTML = `<div class="text-center text-gray-400 text-xs py-4 italic">${t('no_groups_selected')}</div>`;
                 return;
             }
-            tagContainer.innerHTML = `<div class="flex flex-wrap gap-1.5">${sch.groups.map((g, gi) => `
+            tagContainer.innerHTML = `<div class="flex flex-wrap gap-1.5">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 text-xs font-medium rounded-md border border-blue-100 dark:border-blue-800/30">
-                    ${g} <i class="ri-close-line cursor-pointer hover:text-red-500 transition-colors" data-idx="${gi}"></i>
+                    ${esc(sch.group)} <i class="ri-close-line cursor-pointer hover:text-red-500 transition-colors"></i>
                 </span>
-            `).join('')}</div>`;
-            tagContainer.querySelectorAll('.ri-close-line').forEach(el => {
-                el.onclick = () => { sch.groups.splice(el.dataset.idx, 1); renderSchedules(schedules); };
-            });
+            </div>`;
+            tagContainer.querySelector('.ri-close-line').onclick = () => {
+                sch.group = "";
+                updateCount();
+                renderSchedules(schedules);
+            };
         };
         renderTags();
-        item.querySelector('.add-grp-btn').onclick = () => window.openGroupSelector(g => { if(!sch.groups) sch.groups = []; if(!sch.groups.includes(g)) { sch.groups.push(g); renderSchedules(schedules); } });
+        item.querySelector('.add-grp-btn').onclick = () => window.openGroupSelector(g => {
+            sch.group = g;
+            updateCount();
+            renderSchedules(schedules);
+        });
 
         visualContainer.appendChild(item);
     });

@@ -50,7 +50,7 @@ app.use(cookieParser());
 // Debug version
 app.get("/version", (req, res) => {
     res.json({ 
-        timestamp: "2026-02-15 15:45", // Manual stamp
+        timestamp: "2026-04-02",
         node_env: process.env.NODE_ENV,
         cwd: process.cwd()
     });
@@ -312,8 +312,11 @@ app.get("/api/bots", (req, res) => {
 
 app.post("/api/bots", async (req, res) => {
     try {
-        const { name } = req.body;
+        const { name, platform } = req.body;
         if (!name) return res.status(400).json({ error: "Name required" });
+        if (platform && !['whatsapp', 'telegram'].includes(platform)) {
+            return res.status(400).json({ error: "Invalid platform" });
+        }
 
         // Check Max Bots Limit
         const user = await User.findById(req.user.userId);
@@ -322,8 +325,8 @@ app.post("/api/bots", async (req, res) => {
             return res.status(403).json({ error: `Bot limit reached (${user.maxBots || 3} max). Contact admin.` });
         }
 
-        const newBot = await manager.createBot(name, null, req.user.userId);
-        res.json({ success: true, bot: { id: newBot.id, name: newBot.name } });
+        const newBot = await manager.createBot(name, platform || 'whatsapp', null, req.user.userId);
+        res.json({ success: true, bot: { id: newBot.id, name: newBot.name, platform: newBot.platform || 'whatsapp' } });
     } catch (e) {
         res.status(500).json({ error: e.message });
     }
@@ -461,11 +464,12 @@ app.get("/", async (req, res) => {
         excluded: await ExcludedMember.countDocuments({ botId: req.bot._mongoId })
     };
     
-    // Groups are still in a text file (stored in Bot.files.groups)
-    const botDoc = await Bot.findById(req.bot._mongoId);
-    if (botDoc && botDoc.files && botDoc.files.groups) {
-        stats.groups = botDoc.files.groups.split('\n').filter(l => l.trim().length > 0).length;
-    }
+    const scheduleDocs = await Schedule.find({ botId: req.bot._mongoId });
+    stats.groups = new Set(
+        scheduleDocs
+            .map((schedule) => schedule.group || (Array.isArray(schedule.groups) ? schedule.groups[0] : ""))
+            .filter(Boolean)
+    ).size;
 
     res.render("dashboard", { 
         page: "dashboard",
@@ -564,7 +568,9 @@ app.get("/editor/:filename", async (req, res) => {
         const schedules = await Schedule.find({ botId: botDoc._id });
         data = schedules.map(s => ({
             _id: s._id,
-            groups: s.groups,
+            name: s.name || "",
+            group: s.group || (Array.isArray(s.groups) ? s.groups[0] || "" : ""),
+            message: s.message || botDoc.files.message || "",
             cron: s.cron,
             enabled: s.enabled
         }));
@@ -575,10 +581,8 @@ app.get("/editor/:filename", async (req, res) => {
         data = excluded.map(e => ({ number: e.number, name: e.name, date: e.date }));
         return res.render("pages/excluded", { page: "editor", filename, title: filename, data });
 
-    } else if (filename === 'groups.txt') {
-        content = botDoc.files.groups;
-        data = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-        return res.render("pages/list", { page: "editor", filename, title: filename, data, listType: 'Target Groups' });
+    } else if (filename === 'groups.txt' || filename === 'message.txt') {
+        return res.redirect("/editor/schedules.json");
 
     } else if (filename === 'source_groups.txt') {
         content = botDoc.files.source_groups;
@@ -594,10 +598,6 @@ app.get("/editor/:filename", async (req, res) => {
         content = botDoc.files.target_group;
         const lines = content.split('\n').map(l => l.trim()).filter(l => l.length > 0);
         return res.render("pages/single", { page: "editor", filename, title: filename, currentValue: lines[0] || "" });
-
-    } else if (filename === 'message.txt') {
-        content = botDoc.files.message;
-        return res.render("pages/message", { page: "editor", filename, title: filename, content });
     }
 
     res.render("editor-edit", { page: "editor", filename, title: filename, content, isJson });
@@ -627,9 +627,8 @@ app.post("/api/files/:filename", async (req, res) => {
     try {
         const botDoc = await Bot.findOne({ platformId: req.bot.id });
         
-        if (filename === 'groups.txt') {
-            botDoc.files.groups = content;
-            await botDoc.save();
+        if (filename === 'groups.txt' || filename === 'message.txt') {
+            return res.status(410).json({ error: "This editor was removed. Manage per-group message content and timing from schedules instead." });
         } else if (filename === 'source_groups.txt') {
             botDoc.files.source_groups = content;
             await botDoc.save();
@@ -639,25 +638,26 @@ app.post("/api/files/:filename", async (req, res) => {
         } else if (filename === 'refresh_groups.txt') {
             botDoc.files.refresh_groups = content;
             await botDoc.save();
-        } else if (filename === 'message.txt') {
-            botDoc.files.message = content;
-            await botDoc.save();
         } else if (filename === 'schedules.json') {
-            // Replace all schedules? Complex.
-            // Client sends full array?
             const scheds = JSON.parse(content);
-            // Delete old
             await Schedule.deleteMany({ botId: botDoc._id });
-            // Insert new
-            const docs = scheds.map(s => ({
-                botId: botDoc._id,
-                groups: s.groups,
-                cron: s.cron,
-                enabled: s.enabled
-            }));
-            await Schedule.insertMany(docs);
-            // Refresh Cron
-            req.bot.setupBroadcastCron(); // Async call, don't await?
+            const docs = scheds
+                .map(s => ({
+                    botId: botDoc._id,
+                    name: (s.name || "").trim(),
+                    group: (s.group || "").trim(),
+                    message: s.message || "",
+                    cron: Array.isArray(s.cron) ? s.cron.filter(Boolean) : [],
+                    enabled: s.enabled !== false,
+                    groups: (s.group || "").trim() ? [(s.group || "").trim()] : []
+                }))
+                .filter(s => s.name || s.group || s.message || s.cron.length > 0);
+
+            if (docs.length > 0) {
+                await Schedule.insertMany(docs);
+            }
+
+            req.bot.setupBroadcastCron();
             
         } else if (filename === 'excluded_members.json') {
              // Re-upload logic? Or just append?

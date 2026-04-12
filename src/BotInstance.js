@@ -29,6 +29,7 @@ class BotInstance {
     constructor(botData, io) {
         this.id = botData.platformId; // e.g. bot_123 - used for clientId
         this._mongoId = botData._id; // ObjectId - used for refs
+        this.userId = botData.userId; // User ID - used for settings lookup
         this.name = botData.name;
         this.platform = botData.platform || "whatsapp";
         this.io = io;
@@ -88,12 +89,12 @@ class BotInstance {
 
     cleanupBrowserSession() {
         const sessionDir = this.getSessionDir();
-        const escapedDir = sessionDir.replace(/(["\\$`])/g, "\\$1");
+        // const escapedDir = sessionDir.replace(/(["\\$`])/g, "\\$1");
 
-        try {
-            execSync(`pkill -f "${escapedDir}"`, { stdio: "ignore" });
-            this.log("info", `Cleaned stale Chromium processes for ${this.id}`);
-        } catch (e) {}
+        // try {
+        //    execSync(`pkill -f "${escapedDir}"`, { stdio: "ignore" });
+        //    this.log("info", `Cleaned stale Chromium processes for ${this.id}`);
+        // } catch (e) {}
 
         for (const lockName of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) {
             const lockPath = path.join(sessionDir, lockName);
@@ -171,6 +172,7 @@ class BotInstance {
     }
 
     updateStatus(status, qr = null) {
+        this.log("info", `Status change: ${this.status} -> ${status}${qr ? " (with QR)" : ""}`);
         this.status = status;
         this.lastQrCode = qr;
         
@@ -298,7 +300,11 @@ class BotInstance {
         });
 
         this.client.on("loading_screen", (percent, message) => {
-            this.updateStatus("loading");
+            if (this.status !== "authenticated" && this.status !== "ready") {
+                this.updateStatus("loading");
+            } else {
+                this.log("info", `Loading screen ignored (already ${this.status}): ${percent}%`);
+            }
         });
         
         this.client.on("authenticated", () => {
@@ -316,7 +322,10 @@ class BotInstance {
             }, 5000);
         });
         
-        this.client.on("disconnected", () => this.restartClient());
+        this.client.on("disconnected", (reason) => {
+            this.log("warn", `Disconnected: ${reason}`);
+            this.restartClient();
+        });
     }
 
     // --- UTILS WRAPPERS ---
@@ -492,6 +501,7 @@ class BotInstance {
             const isEnabled = settings.enable_member_migration ?? config.ENABLE_MEMBER_MIGRATION;
             const maxDaily = settings.max_daily_additions || config.MAX_DAILY_ADDITIONS;
             const ignoreFirstN = parseInt(settings.ignore_first_n) || 0;
+            const maxPerRun = settings.max_per_run || 5;
             const sched = settings.migration_schedule || config.MIGRATION_SCHEDULE;
 
             if (!isEnabled) {
@@ -526,6 +536,8 @@ class BotInstance {
 
             const remainingRuns = utils.getRemainingRunsToday(sched);
             const batchSize = Math.max(1, Math.floor((maxDaily - state.dailyCount) / remainingRuns));
+            const finalBatchSizeBeforeCap = Math.min(batchSize, maxDaily - state.dailyCount);
+            const maxBatchSize = Math.min(finalBatchSizeBeforeCap, maxPerRun);
 
             const excludedDocs = await ExcludedMember.find({ botId: this._mongoId });
             const excludedNumbers = new Set(excludedDocs.map(e => e.number));
@@ -589,11 +601,10 @@ class BotInstance {
                 return;
             }
 
-            const finalBatchSize = Math.min(batchSize, finalIds.length, maxDaily - state.dailyCount);
-            this.log("info", `Migration: Processing batch of ${finalBatchSize} (Remaining runs today: ${remainingRuns}, Eligible: ${finalIds.length})`);
+            this.log("info", `Migration: Processing batch of ${maxBatchSize} (Remaining runs today: ${remainingRuns}, Daily progress: ${state.dailyCount}/${maxDaily}, Eligible: ${finalIds.length})`);
 
             let added = 0;
-            for (let i = 0; i < finalIds.length && added < finalBatchSize; i++) {
+            for (let i = 0; i < finalIds.length && added < maxBatchSize; i++) {
                 const id = finalIds[i];
                 try {
                     const name = await this.getContactSafe(id);

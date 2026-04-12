@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const BotInstance = require('./BotInstance');
+const TelegramBotInstance = require('./TelegramBotInstance');
 const logger = require('./logger');
 const Bot = require('./models/Bot');
 const User = require('./models/User'); // Need User model for default admin check
@@ -32,7 +33,7 @@ class BotManager {
                  if (fs.existsSync(botsDir)) {
                      // Determine owner? Default to admin.
                      logger.info("Manager", "No bots in DB. Creating Default Bot for admin...");
-                     await this.createBot("Default Bot", "default_bot", admin._id);
+                     await this.createBot("Default Bot", "whatsapp", "default_bot", admin._id);
                 }
             } else {
                 for (const botData of bots) {
@@ -49,18 +50,23 @@ class BotManager {
         }
     }
 
+    getInstanceClass(platform = 'whatsapp') {
+        return platform === 'telegram' ? TelegramBotInstance : BotInstance;
+    }
+
     loadBot(botData) {
-        logger.info("Manager", `Loading Bot: ${botData.name} (${botData.platformId})`);
-        const bot = new BotInstance(botData, this.io);
-        // Store userId in instance for easy access?
-        bot.userId = botData.userId; 
+        const platform = botData.platform || 'whatsapp';
+        logger.info("Manager", `Loading ${platform} bot: ${botData.name} (${botData.platformId})`);
+        const InstanceClass = this.getInstanceClass(platform);
+        const bot = new InstanceClass(botData, this.io);
+        bot.userId = botData.userId;
         this.bots.set(botData.platformId, bot);
         bot.init();
     }
 
-    async createBot(name, platformId = null, userId) {
+    async createBot(name, platform = 'whatsapp', platformId = null, userId) {
         if (!platformId) {
-            platformId = 'bot_' + Date.now();
+            platformId = `${platform}_bot_${Date.now()}`;
         }
         
         if (this.bots.has(platformId)) throw new Error("Bot ID already exists");
@@ -69,6 +75,7 @@ class BotManager {
         // Create in DB
         const newBot = new Bot({
             name,
+            platform,
             platformId,
             userId,
             status: 'disconnected'
@@ -90,7 +97,8 @@ class BotManager {
             .map(b => ({
                 id: b.id,
                 name: b.name,
-                status: b.status
+                status: b.status,
+                platform: b.platform || 'whatsapp'
             }));
     }
 
@@ -99,6 +107,7 @@ class BotManager {
             id: b.id,
             name: b.name,
             status: b.status,
+            platform: b.platform || 'whatsapp',
             userId: b.userId
         }));
     }
@@ -135,13 +144,15 @@ class BotManager {
             
             // Optional: Clean up auth folder?
             // Auth strategy 'LocalAuth' uses 'bots_auth/session-{clientId}'
-            const authPath = path.join(process.cwd(), 'bots_auth', `session-${botId}`);
-            if (fs.existsSync(authPath)) {
-                try {
-                    fs.rmSync(authPath, { recursive: true, force: true });
-                    logger.info("Manager", `Removed auth folder: ${authPath}`);
-                } catch(e) {
-                    logger.error("Manager", `Failed to remove auth folder: ${e.message}`);
+            if ((botDoc.platform || 'whatsapp') === 'whatsapp') {
+                const authPath = path.join(process.cwd(), 'bots_auth', `session-${botId}`);
+                if (fs.existsSync(authPath)) {
+                    try {
+                        fs.rmSync(authPath, { recursive: true, force: true });
+                        logger.info("Manager", `Removed auth folder: ${authPath}`);
+                    } catch(e) {
+                        logger.error("Manager", `Failed to remove auth folder: ${e.message}`);
+                    }
                 }
             }
         }

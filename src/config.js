@@ -23,7 +23,7 @@ module.exports = {
   DEBUG_BROADCAST: false,
   
   // App Config
-  PORT: 3021,
+  PORT: Number(process.env.PORT || 3021),
   IS_HEADLESS: settings.is_headless ?? true,
   TIMEZONE: settings.timezone || "Asia/Jerusalem",
   
@@ -41,7 +41,6 @@ module.exports = {
   
   // File Paths
   FILES: {
-    GROUPS: "groups.txt",
     MESSAGE: "message.txt",
     SOURCE_GROUPS: "source_groups.txt",
     TARGET_GROUP: "target_group.txt",
@@ -53,8 +52,6 @@ module.exports = {
 
   // Editables List (for UI)
   EDITABLE_FILES: [
-    "groups.txt",
-    "message.txt",
     "source_groups.txt",
     "target_group.txt",
     "excluded_members.json",
