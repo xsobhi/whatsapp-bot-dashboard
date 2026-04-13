@@ -871,13 +871,22 @@ class BotInstance {
                 query.prefix = prefix;
             }
             
+            this.log("info", `🔍 Searching for service with query: botId=${this._mongoId}, prefix="${prefix}"`);
+            
             const service = await RefreshService.findOne(query);
             if (!service) {
-                this.log("warn", `No refresh service found for prefix: "${prefix}"`);
+                this.log("warn", `❌ No refresh service found for prefix: "${prefix}"`);
+                // Debug: show all services for this bot
+                const allServices = await RefreshService.find({ botId: this._mongoId });
+                if (allServices.length > 0) {
+                    this.log("info", `Available services: ${allServices.map(s => `${s.name}(${s.prefix})`).join(', ')}`);
+                } else {
+                    this.log("warn", `No services found at all for this bot`);
+                }
                 return null; // Service not configured, skip refresh
             }
 
-            this.log("info", `Using refresh service: ${service.name} (prefix: ${service.prefix})`);
+            this.log("info", `✅ Using refresh service: ${service.name} (prefix: ${service.prefix})`);
 
             const fetch = (await import('node-fetch')).default;
             
@@ -962,10 +971,13 @@ class BotInstance {
     async initializeDefaultRefreshServices() {
         try {
             const existing = await RefreshService.countDocuments({ botId: this._mongoId });
-            if (existing > 0) return; // Already has services
+            if (existing > 0) {
+                this.log("info", `Refresh services already exist (${existing} found), skipping defaults`);
+                return;
+            }
 
             // Add SmileSIM with ! prefix
-            await RefreshService.create({
+            const smilesim = await RefreshService.create({
                 botId: this._mongoId,
                 name: 'SmileSIM',
                 prefix: '!',
@@ -976,9 +988,10 @@ class BotInstance {
                 headers: {},
                 enabled: true
             });
+            this.log("info", `✅ Created SmileSIM service: ${smilesim._id}`);
 
             // Add Aloha with !! prefix
-            await RefreshService.create({
+            const aloha = await RefreshService.create({
                 botId: this._mongoId,
                 name: 'Aloha',
                 prefix: '!!',
@@ -992,8 +1005,9 @@ class BotInstance {
                 },
                 enabled: true
             });
-
-            this.log("info", "✅ Default refresh services initialized");
+            this.log("info", `✅ Created Aloha service: ${aloha._id}`);
+            
+            this.log("info", "✅ Default refresh services initialized successfully");
         } catch (err) {
             this.log("warn", `Failed to initialize default refresh services: ${err.message}`);
         }
