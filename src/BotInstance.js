@@ -645,24 +645,42 @@ class BotInstance {
                         this.log("warn", `Failed to refresh target group reference: ${e.message}. Using cached reference.`);
                     }
                     
-                    // Attempt to add participant
+                    // Attempt to add participant - returns object with result codes per participant
                     const addResult = await freshTargetGroup.addParticipants([id]);
-                    this.log("debug", `addParticipants result for ${id}: ${JSON.stringify(addResult)}`);
+                    const participantResult = addResult[id]; // Get result for this specific participant
                     
-                    state.processedIds.push(id);
-                    state.dailyCount++;
-                    added++;
-                    this.log("success", `Successfully added ${name} (${id.split('@')[0]}) to ${targetName}`);
-                    await state.save(); 
+                    if (!participantResult) {
+                        this.log("warn", `No result returned for ${id}. Full result: ${JSON.stringify(addResult)}`);
+                        state.processedIds.push(id);
+                        await state.save();
+                        continue;
+                    }
+                    
+                    const { code, message } = participantResult;
+                    
+                    // Check result code
+                    if (code === 200) {
+                        // Success!
+                        state.processedIds.push(id);
+                        state.dailyCount++;
+                        added++;
+                        this.log("success", `Successfully added ${name} (${id.split('@')[0]}) to ${targetName}`);
+                        await state.save();
 
-                    // Record in History
-                    const MigrationHistory = require("./models/MigrationHistory");
-                    await MigrationHistory.create({
-                        botId: this._mongoId,
-                        number: id.replace("@c.us", ""),
-                        name: name,
-                        timestamp: new Date()
-                    });
+                        // Record in History
+                        const MigrationHistory = require("./models/MigrationHistory");
+                        await MigrationHistory.create({
+                            botId: this._mongoId,
+                            number: id.replace("@c.us", ""),
+                            name: name,
+                            timestamp: new Date()
+                        });
+                    } else {
+                        // Failed with specific code
+                        this.log("warn", `Unable to add ${name} (${id.split('@')[0]}): ${code} - ${message}`);
+                        state.processedIds.push(id); // Mark as processed so we don't retry
+                        await state.save();
+                    }
 
                     await utils.delay(config.DELAY_MIN_MS);
                 } catch (e) { 
