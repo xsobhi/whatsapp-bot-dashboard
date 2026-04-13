@@ -16,6 +16,7 @@ const User = require("./models/User");
 const Schedule = require("./models/Schedule");
 const ExcludedMember = require("./models/ExcludedMember");
 const ExclusionKeyword = require("./models/ExclusionKeyword");
+const RefreshService = require("./models/RefreshService");
 const MigrationState = require("./models/MigrationState");
 
 // Helpers to replace FS operations for specific fields
@@ -833,6 +834,52 @@ class BotInstance {
             }
         }
         return false;
+    }
+
+    async refreshNumberWithService(phoneNumber) {
+        try {
+            const service = await RefreshService.findOne({ botId: this._mongoId, enabled: true });
+            if (!service) {
+                return null; // Service not configured, skip refresh
+            }
+
+            const fetch = (await import('node-fetch')).default;
+            
+            let fetchOptions = {
+                method: service.method || 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    ...service.headers
+                }
+            };
+
+            let url = service.url;
+            if (service.method === 'POST') {
+                const body = new URLSearchParams();
+                body.append(service.phoneField || 'phone_number', phoneNumber);
+                fetchOptions.body = body;
+            } else {
+                const urlObj = new URL(service.url);
+                urlObj.searchParams.append(service.phoneField || 'phone_number', phoneNumber);
+                url = urlObj.toString();
+            }
+
+            const response = await fetch(url, fetchOptions);
+            const responseText = await response.text();
+            
+            const isSuccess = responseText.includes(service.successKeyword || '"status":true');
+            
+            if (isSuccess) {
+                this.log("info", `✅ Refreshed: ${phoneNumber}`);
+                return true;
+            } else {
+                this.log("warn", `⚠️ Failed to refresh: ${phoneNumber}`);
+                return false;
+            }
+        } catch (err) {
+            this.log("warn", `Refresh service error for ${phoneNumber}: ${err.message}`);
+            return false;
+        }
     }
 
     async getGroups() { 

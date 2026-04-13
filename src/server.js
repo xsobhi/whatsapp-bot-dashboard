@@ -20,6 +20,7 @@ const Bot = require("./models/Bot");
 const Schedule = require("./models/Schedule");
 const ExcludedMember = require("./models/ExcludedMember");
 const ExclusionKeyword = require("./models/ExclusionKeyword");
+const RefreshService = require("./models/RefreshService");
 const User = require("./models/User");
 const MigrationHistory = require("./models/MigrationHistory");
 
@@ -500,6 +501,120 @@ app.delete("/api/exclusion-keywords/:keyword", async (req, res) => {
     }
 });
 
+// Refresh Service Management APIs
+app.get("/api/refresh-service", async (req, res) => {
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        const service = await RefreshService.findOne({ botId: req.bot._mongoId });
+        res.json({ success: true, service: service || null });
+    } catch (err) {
+        logger.error("Get Refresh Service Error:", err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post("/api/refresh-service", async (req, res) => {
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        const { url, headers, phoneField, method, successKeyword, enabled } = req.body;
+        
+        if (!url || url.trim().length === 0) {
+            return res.status(400).json({ error: "URL is required" });
+        }
+
+        const service = await RefreshService.findOneAndUpdate(
+            { botId: req.bot._mongoId },
+            {
+                botId: req.bot._mongoId,
+                url: url.trim(),
+                headers: headers || {},
+                phoneField: phoneField || 'phone_number',
+                method: method || 'POST',
+                successKeyword: successKeyword || '"status":true',
+                enabled: enabled !== false
+            },
+            { upsert: true, new: true }
+        );
+
+        res.json({ success: true, service });
+    } catch (err) {
+        logger.error("Save Refresh Service Error:", err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post("/api/refresh-number", async (req, res) => {
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        const { phoneNumber } = req.body;
+        
+        if (!phoneNumber || phoneNumber.trim().length === 0) {
+            return res.status(400).json({ error: "Phone number is required" });
+        }
+
+        const service = await RefreshService.findOne({ botId: req.bot._mongoId, enabled: true });
+        if (!service) {
+            return res.status(400).json({ error: "Refresh service not configured" });
+        }
+
+        // Call the refresh service
+        const refreshResult = await callRefreshService(service, phoneNumber);
+        
+        if (refreshResult.success) {
+            req.bot.log("info", `✅ Refreshed number ${phoneNumber}`);
+        } else {
+            req.bot.log("warn", `⚠️ Failed to refresh ${phoneNumber}: ${refreshResult.message}`);
+        }
+
+        res.json({ success: true, result: refreshResult });
+    } catch (err) {
+        logger.error("Refresh Number Error:", err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+async function callRefreshService(service, phoneNumber) {
+    try {
+        const fetch = (await import('node-fetch')).default;
+        
+        let body = null;
+        let fetchOptions = {
+            method: service.method || 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+                ...service.headers
+            }
+        };
+
+        if (service.method === 'POST') {
+            body = new URLSearchParams();
+            body.append(service.phoneField || 'phone_number', phoneNumber);
+            fetchOptions.body = body;
+        } else {
+            // GET request - append to URL
+            const url = new URL(service.url);
+            url.searchParams.append(service.phoneField || 'phone_number', phoneNumber);
+            fetchOptions.url = url.toString();
+        }
+
+        const response = await fetch(service.method === 'GET' ? fetchOptions.url : service.url, fetchOptions);
+        const responseText = await response.text();
+        
+        const isSuccess = responseText.includes(service.successKeyword || '"status":true');
+        
+        return {
+            success: isSuccess,
+            message: isSuccess ? 'Number refreshed successfully' : 'Refresh failed or returned unexpected response',
+            response: responseText.substring(0, 200) // Log first 200 chars
+        };
+    } catch (err) {
+        return {
+            success: false,
+            message: err.message
+        };
+    }
+}
+
 // --- SSR ROUTES ---
 
 app.get("/", async (req, res) => {
@@ -633,6 +748,11 @@ app.get("/editor/:filename", async (req, res) => {
         data = excluded.map(e => ({ number: e.number, name: e.name, date: e.date }));
         return res.render("pages/excluded", { page: "editor", filename, title: filename, data });
 
+    } else if (filename === 'exclusion_keywords.json') {
+        const keywords = await ExclusionKeyword.find({ botId: botDoc._id }).sort({ date: -1 });
+        data = keywords.map(k => ({ keyword: k.keyword, date: k.date }));
+        return res.render("pages/keywords", { page: "editor", filename, title: filename, data });
+
     } else if (filename === 'groups.txt' || filename === 'message.txt') {
         return res.redirect("/editor/schedules.json");
 
@@ -724,6 +844,19 @@ app.post("/api/files/:filename", async (req, res) => {
                  date: m.date
              }));
              await ExcludedMember.insertMany(docs);
+
+        } else if (filename === 'exclusion_keywords.json') {
+             const keywords = JSON.parse(content);
+             await ExclusionKeyword.deleteMany({ botId: botDoc._id });
+             const docs = keywords.map(k => ({
+                 botId: botDoc._id,
+                 keyword: (k.keyword || "").toLowerCase().trim(),
+                 date: k.date
+             })).filter(k => k.keyword.length > 0);
+             if (docs.length > 0) {
+                 await ExclusionKeyword.insertMany(docs);
+             }
+
         } else {
              return res.status(400).json({ error: "Unknown file type" });
         }

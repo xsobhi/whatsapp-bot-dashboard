@@ -1,0 +1,123 @@
+<%- include('../partials/header') %>
+
+<div class="flex flex-col h-full max-w-5xl mx-auto w-full">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 shrink-0">
+        <div class="flex items-center gap-4">
+            <a href="/editor" class="w-8 h-8 flex items-center justify-center rounded-full border border-gray-200 dark:border-dark-border hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400 transition-colors">
+                <i class="ri-arrow-left-line rtl:rotate-180"></i>
+            </a>
+            <div>
+                <h1 class="text-xl font-bold text-gray-900 dark:text-white">Exclusion Keywords</h1>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Prevent migration of contacts with these keywords in their names</p>
+            </div>
+        </div>
+        
+        <div class="flex items-center gap-3">
+            <button id="add-keyword-btn" class="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-primary hover:bg-blue-600 rounded-lg shadow-sm transition-all active:scale-95">
+                <i class="ri-add-line"></i>
+                <span>Add Keyword</span>
+            </button>
+
+            <button id="save-btn" class="flex items-center gap-2 px-6 py-2.5 text-sm font-medium text-white bg-primary hover:bg-blue-600 rounded-lg shadow-sm transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed">
+                <i class="ri-save-line"></i>
+                <span><%= t('save_changes') %></span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Editor -->
+    <div class="flex-1 bg-white dark:bg-dark-card rounded-xl border border-gray-200 dark:border-dark-border shadow-sm overflow-hidden flex flex-col relative">
+        <div id="visual-editor" class="flex-1 w-full h-full p-6 overflow-y-auto bg-gray-50 dark:bg-dark-bg/50">
+             <div class="flex items-center justify-center h-full text-gray-400">
+                <i class="ri-loader-4-line animate-spin text-2xl mr-2"></i> Loading Editor...
+            </div>
+        </div>
+        <textarea id="file-content" class="hidden"></textarea>
+    </div>
+</div>
+
+<!-- Add Keyword Modal -->
+<div id="add-keyword-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-dark-card rounded-lg shadow-lg max-w-sm w-full">
+        <div class="p-6">
+            <h2 class="text-lg font-bold mb-4 text-gray-900 dark:text-white">Add Keyword</h2>
+            <input type="text" id="keyword-input" placeholder="Enter keyword (e.g., trader)" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary mb-4">
+            <div class="flex gap-3 justify-end">
+                <button id="modal-cancel" class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-800">Cancel</button>
+                <button id="modal-confirm" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600">Add</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    window.EDITOR_CONFIG = {
+        filename: "exclusion_keywords.json",
+        isJson: true,
+        isBase64: true,
+        initialContent: "<%- Buffer.from(JSON.stringify(data || [])).toString('base64') %>"
+    };
+    window.FORCE_VISUAL = true;
+
+    // Add Keyword Logic
+    const addBtn = document.getElementById('add-keyword-btn');
+    const modal = document.getElementById('add-keyword-modal');
+    const cancelBtn = document.getElementById('modal-cancel');
+    const confirmBtn = document.getElementById('modal-confirm');
+    const keywordInput = document.getElementById('keyword-input');
+
+    if (addBtn) {
+        addBtn.addEventListener('click', () => {
+            keywordInput.value = '';
+            modal.classList.remove('hidden');
+            keywordInput.focus();
+        });
+    }
+
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', () => {
+            modal.classList.add('hidden');
+        });
+    }
+
+    if (confirmBtn) {
+        confirmBtn.addEventListener('click', async () => {
+            const keyword = keywordInput.value.trim();
+            if (!keyword) {
+                alert('Please enter a keyword');
+                return;
+            }
+
+            try {
+                confirmBtn.disabled = true;
+                confirmBtn.innerHTML = '<i class="ri-loader-4-line animate-spin"></i>';
+
+                const res = await fetch('/api/exclusion-keywords', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ keyword })
+                });
+
+                const d = await res.json();
+                if (d.success) {
+                    modal.classList.add('hidden');
+                    window.location.reload();
+                } else {
+                    alert('Error: ' + d.error);
+                }
+            } catch (err) {
+                alert('Failed: ' + err.message);
+            } finally {
+                confirmBtn.disabled = false;
+                confirmBtn.innerHTML = 'Add';
+            }
+        });
+
+        keywordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') confirmBtn.click();
+        });
+    }
+</script>
+
+<%- include('../partials/footer') %>
