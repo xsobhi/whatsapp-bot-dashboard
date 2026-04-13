@@ -271,6 +271,9 @@ class BotInstance {
 
                 if (!isAllowed) return;
 
+                // Get user ID for logging
+                const fromId = msg.from;
+
                 // Try to use the new refresh service system
                 this.log("info", `🔄 Refresh triggered with prefix '${prefix}': ${phone} requested by ${fromId}`);
                 
