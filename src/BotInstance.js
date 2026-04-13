@@ -300,14 +300,14 @@ class BotInstance {
                     // For other services, use the generic service handler
                     const result = await this.refreshNumberWithService(phone, prefix);
                     
-                    if (result === null) {
+                    if (result.success === null) {
                         // No service configured for this prefix
                         this.log("warn", `No refresh service configured for prefix '${prefix}'`);
                         await msg.reply(`❌ لم يتم تكوين خدمة تحديث للبادئة '${prefix}' | ESIM & SIM HUNTER`);
-                    } else if (result === true) {
-                        await msg.reply(`✅ تم تحديث الرقم ${phone} بنجاح | ESIM & SIM HUNTER`);
+                    } else if (result.success === true) {
+                        await msg.reply(`✅ ${result.message} | ESIM & SIM HUNTER`);
                     } else {
-                        await msg.reply(`❌ تعذر تحديث الرقم ${phone}. حاول لاحقاً | ESIM & SIM HUNTER`);
+                        await msg.reply(`❌ ${result.message} | ESIM & SIM HUNTER`);
                     }
                 }
 
@@ -871,7 +871,7 @@ class BotInstance {
                 } else {
                     this.log("warn", `No services found at all for this bot`);
                 }
-                return null; // Service not configured, skip refresh
+                return { success: null, message: 'Service not configured' }; // Service not configured
             }
 
             this.log("info", `✅ Using refresh service: ${service.name} (prefix: ${service.prefix})`);
@@ -902,18 +902,57 @@ class BotInstance {
             
             this.log("info", `📊 ${service.name} Response: ${responseText}`);
             
-            const isSuccess = responseText.includes(service.successKeyword || '"status":true');
-            
-            if (isSuccess) {
-                this.log("info", `✅ Refreshed ${service.name}: ${phoneNumber}`);
-                return true;
-            } else {
-                this.log("warn", `⚠️ Failed to refresh with ${service.name}: ${phoneNumber}`);
-                return false;
+            // Try to parse JSON response
+            let responseData = null;
+            try {
+                responseData = JSON.parse(responseText);
+            } catch (e) {
+                // Not JSON, check for success keyword in raw text
+                const isSuccess = responseText.includes(service.successKeyword || '"status":true');
+                if (isSuccess) {
+                    this.log("info", `✅ Refreshed ${service.name}: ${phoneNumber}`);
+                    return { success: true, message: `تم تحديث الرقم ${phoneNumber} بنجاح` };
+                } else {
+                    this.log("warn", `⚠️ Failed to refresh with ${service.name}: ${phoneNumber}`);
+                    return { success: false, message: `تعذر تحديث الرقم ${phoneNumber}` };
+                }
             }
+            
+            // Handle JSON response
+            if (responseData) {
+                // For Aloha service - check specific responses
+                if (service.name === 'Aloha' || service.name === 'aloha') {
+                    if (responseData.status === true) {
+                        this.log("info", `✅ Refreshed ${service.name}: ${phoneNumber}`);
+                        return { success: true, message: `تم تحديث الرقم ${phoneNumber} بنجاح` };
+                    } else if (responseData.status === false) {
+                        // Check the message to determine the reason
+                        const msg = (responseData.message || '').toLowerCase();
+                        if (msg.includes('last') && msg.includes('6') && msg.includes('hour')) {
+                            this.log("warn", `⚠️ ${service.name}: Number was updated in past 6 hours`);
+                            return { success: false, message: `تم تحديث الرقم ${phoneNumber} في الساعات الـ 6 الماضية، يرجى الانتظار قبل المحاولة مرة أخرى` };
+                        } else {
+                            this.log("warn", `⚠️ Failed to refresh with ${service.name}: ${responseData.message}`);
+                            return { success: false, message: `تعذر تحديث الرقم ${phoneNumber}: ${responseData.message}` };
+                        }
+                    }
+                }
+                
+                // Generic JSON handler - check success keyword
+                const isSuccess = responseText.includes(service.successKeyword || '"status":true');
+                if (isSuccess) {
+                    this.log("info", `✅ Refreshed ${service.name}: ${phoneNumber}`);
+                    return { success: true, message: `تم تحديث الرقم ${phoneNumber} بنجاح` };
+                } else {
+                    this.log("warn", `⚠️ Failed to refresh with ${service.name}: ${phoneNumber}`);
+                    return { success: false, message: `تعذر تحديث الرقم ${phoneNumber}` };
+                }
+            }
+            
+            return { success: false, message: `تعذر تحديث الرقم ${phoneNumber}` };
         } catch (err) {
             this.log("warn", `Refresh service error for ${phoneNumber}: ${err.message}`);
-            return false;
+            return { success: false, message: `خطأ في خدمة التحديث: ${err.message}` };
         }
     }
 
