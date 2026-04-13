@@ -447,12 +447,61 @@ function renderSingleInput(list, label) {
     wrapper.querySelector('#btn-sel').onclick = () => window.openGroupSelector(g => { inp.value = g; currentData = [g]; });
 }
 
+// Keywords Renderer
+function renderKeywords(keywords) {
+    const visualContainer = getVisualContainer();
+    if(!visualContainer) return;
+    visualContainer.innerHTML = '';
+
+    const wrapper = create(`
+        <div>
+            <div class="flex gap-2 mb-4">
+                <div class="flex-1 flex gap-2">
+                    <input type="text" class="flex-1 bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-primary" placeholder="Enter keyword (e.g., trader, reseller)" id="inp-keyword">
+                    <button class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600 text-sm font-medium" id="btn-add-keyword">Add Keyword</button>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2" id="keywords-area"></div>
+        </div>
+    `);
+    visualContainer.appendChild(wrapper);
+
+    const area = wrapper.querySelector('#keywords-area');
+    const input = wrapper.querySelector('#inp-keyword');
+    const render = () => {
+        area.innerHTML = keywords.map((item, i) => `
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg shadow-sm text-sm text-red-700 dark:text-red-300">
+                <i class="ri-filter-line"></i>
+                <span class="font-mono">${item.keyword || item}</span>
+                <button class="text-red-400 hover:text-red-600 transition-colors" data-idx="${i}"><i class="ri-close-line"></i></button>
+            </div>
+        `).join('');
+        area.querySelectorAll('button').forEach(b => {
+            b.onclick = () => { keywords.splice(b.dataset.idx, 1); render(); };
+        });
+    };
+    render();
+
+    wrapper.querySelector('#btn-add-keyword').onclick = () => { 
+        const v = input.value.trim().toLowerCase();
+        if(v && !keywords.some(k => (k.keyword || k).toLowerCase() === v)) { 
+            keywords.push({ keyword: v }); 
+            input.value=''; 
+            render(); 
+        }
+    };
+    input.addEventListener('keypress', (e) => {
+        if(e.key === 'Enter') wrapper.querySelector('#btn-add-keyword').click();
+    });
+}
+
 function renderVisual(data) {
     if(!window.EDITOR_CONFIG) return;
     const { filename } = window.EDITOR_CONFIG;
     
     if (filename === 'schedules.json') renderSchedules(data);
     else if (filename === 'excluded_members.json') renderExcluded(data);
+    else if (filename === 'exclusion_keywords.json') renderKeywords(data);
     else if (filename === 'groups.txt' || filename === 'source_groups.txt' || filename === 'refresh_groups.txt') renderSimpleList(data, "Group Name");
     else if (filename === 'target_group.txt') renderSingleInput(data, "Target Group");
 }
