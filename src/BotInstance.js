@@ -846,8 +846,11 @@ class BotInstance {
             
             const service = await RefreshService.findOne(query);
             if (!service) {
+                this.log("warn", `No refresh service found for prefix: "${prefix}"`);
                 return null; // Service not configured, skip refresh
             }
+
+            this.log("info", `Using refresh service: ${service.name} (prefix: ${service.prefix})`);
 
             const fetch = (await import('node-fetch')).default;
             
@@ -892,7 +895,7 @@ class BotInstance {
         return await RefreshService.find({ botId: this._mongoId }).sort({ date: -1 });
     }
 
-    async addRefreshService(name, prefix, url, phoneField, method, successKeyword, headers) {
+    async addRefreshService(name, prefix, url, phoneField, method, successKeyword, headers, enabled = true) {
         try {
             const service = await RefreshService.create({
                 botId: this._mongoId,
@@ -902,7 +905,8 @@ class BotInstance {
                 phoneField: phoneField || 'phone_number',
                 method: method || 'POST',
                 successKeyword: successKeyword || '"status":true',
-                headers: headers || {}
+                headers: headers || {},
+                enabled: enabled
             });
             return { success: true, service };
         } catch (err) {

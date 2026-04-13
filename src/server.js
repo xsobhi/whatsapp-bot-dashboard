@@ -522,7 +522,7 @@ app.post("/api/refresh-services", async (req, res) => {
         if (!prefix || prefix.trim().length === 0) return res.status(400).json({ error: "Prefix is required" });
         if (!url || url.trim().length === 0) return res.status(400).json({ error: "URL is required" });
 
-        const result = await req.bot.addRefreshService(name, prefix, url, phoneField, method, successKeyword, headers);
+        const result = await req.bot.addRefreshService(name, prefix, url, phoneField, method, successKeyword, headers, enabled !== false);
         if (!result.success) {
             return res.status(400).json({ error: result.error });
         }
