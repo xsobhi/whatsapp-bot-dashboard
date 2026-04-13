@@ -40,7 +40,6 @@ class BotInstance {
         this.status = "disconnected";
         this.isRestarting = false;
         this.contactCache = new Map();
-        this.refreshRateLimits = new Map();
         
         // Cron tasks
         this.broadcastTasks = [];
@@ -271,27 +270,6 @@ class BotInstance {
                 }
 
                 if (!isAllowed) return;
-
-                // Rate limiting (3 per hour per user/group)
-                const fromId = msg.from;
-                const WINDOW_MS = 60 * 60 * 1000;
-                const MAX_PER_WINDOW = 3;
-                
-                const now = Date.now();
-                const curLimit = this.refreshRateLimits.get(fromId) || { count: 0, resetAt: now + WINDOW_MS };
-                
-                if (now > curLimit.resetAt) {
-                    curLimit.count = 0;
-                    curLimit.resetAt = now + WINDOW_MS;
-                }
-                
-                if (curLimit.count >= MAX_PER_WINDOW) {
-                    await msg.reply(`عذراً، لقد تجاوزت الحد المسموح به للتحديث (${MAX_PER_WINDOW} محاولات كل ساعة). يرجى المحاولة لاحقاً | ESIM & SIM HUNTER`);
-                    return;
-                }
-                
-                curLimit.count += 1;
-                this.refreshRateLimits.set(fromId, curLimit);
 
                 // Try to use the new refresh service system
                 this.log("info", `🔄 Refresh triggered with prefix '${prefix}': ${phone} requested by ${fromId}`);
