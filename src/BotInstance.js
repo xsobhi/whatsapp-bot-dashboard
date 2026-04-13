@@ -570,14 +570,19 @@ class BotInstance {
                 this.log("error", `Migration: Target group "${targetName}" not found on WhatsApp.`);
                 return;
             }
+            
+            this.log("info", `Migration: Found target group "${targetName}" (ID: ${targetGroup.id._serialized})`);
 
             // Ensure target participants are loaded
             if (!targetGroup.participants || targetGroup.participants.length === 0) {
                 try {
                     targetGroup = await this.client.getChatById(targetGroup.id._serialized);
+                    this.log("info", `Migration: Refreshed target group - ${targetGroup.participants?.length || 0} current members`);
                 } catch (e) {
                     this.log("warn", `Migration: Could not fetch participants for target group: ${e.message}`);
                 }
+            } else {
+                this.log("info", `Migration: Target group has ${targetGroup.participants.length} current members`);
             }
 
             // Get Candidates
@@ -640,11 +645,14 @@ class BotInstance {
                         this.log("warn", `Failed to refresh target group reference: ${e.message}. Using cached reference.`);
                     }
                     
-                    await freshTargetGroup.addParticipants([id]);
+                    // Attempt to add participant
+                    const addResult = await freshTargetGroup.addParticipants([id]);
+                    this.log("debug", `addParticipants result for ${id}: ${JSON.stringify(addResult)}`);
                     
                     state.processedIds.push(id);
                     state.dailyCount++;
                     added++;
+                    this.log("success", `Successfully added ${name} (${id.split('@')[0]}) to ${targetName}`);
                     await state.save(); 
 
                     // Record in History
