@@ -1,0 +1,252 @@
+<%- include('../partials/header') %>
+
+<div class="flex flex-col h-full max-w-5xl mx-auto w-full">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 shrink-0">
+        <div class="flex items-center gap-4">
+            <a href="/editor" class="w-8 h-8 flex items-center justify-center rounded-full border border-gray-200 dark:border-dark-border hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-500 dark:text-gray-400 transition-colors">
+                <i class="ri-arrow-left-line rtl:rotate-180"></i>
+            </a>
+            <div>
+                <h1 class="text-xl font-bold text-gray-900 dark:text-white">Refresh Services</h1>
+                <p class="text-xs text-gray-500 dark:text-gray-400">Manage external number refresh APIs (SmileSIM, Aloha, etc)</p>
+            </div>
+        </div>
+        
+        <button id="add-service-btn" class="flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-primary hover:bg-blue-600 rounded-lg shadow-sm transition-all active:scale-95">
+            <i class="ri-add-line"></i>
+            <span>Add Service</span>
+        </button>
+    </div>
+
+    <!-- Services List -->
+    <div class="flex-1 bg-white dark:bg-dark-card rounded-xl border border-gray-200 dark:border-dark-border shadow-sm overflow-hidden flex flex-col">
+        <div id="services-list" class="flex-1 overflow-y-auto">
+            <div class="flex items-center justify-center h-full text-gray-400">
+                <i class="ri-loader-4-line animate-spin text-2xl mr-2"></i> Loading services...
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add/Edit Service Modal -->
+<div id="service-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div class="bg-white dark:bg-dark-card rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <div class="p-6 border-b border-gray-200 dark:border-gray-700 sticky top-0 bg-white dark:bg-dark-card">
+            <h2 class="text-lg font-bold text-gray-900 dark:text-white">Refresh Service Configuration</h2>
+        </div>
+        
+        <div class="p-6 space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Service Name</label>
+                <input type="text" id="service-name" placeholder="e.g., SmileSIM, Aloha" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Command Prefix</label>
+                <input type="text" id="service-prefix" placeholder="e.g., !, !!" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Messages starting with this prefix will trigger a refresh (e.g., "!1234567890")</p>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">API URL</label>
+                <input type="url" id="service-url" placeholder="https://refresh.example.com/api" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+            </div>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Method</label>
+                    <select id="service-method" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+                        <option value="POST">POST</option>
+                        <option value="GET">GET</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Phone Field</label>
+                    <input type="text" id="service-phone-field" placeholder="phone_number" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Success Keyword</label>
+                <input type="text" id="service-success-keyword" placeholder='"status":true' class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary">
+                <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Text to look for in response to detect success</p>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Custom Headers (JSON)</label>
+                <textarea id="service-headers" placeholder='{"PHPSESSID": "value", "User-Agent": "..."}' rows="3" class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-slate-700 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary font-mono text-sm"></textarea>
+            </div>
+
+            <div>
+                <label class="flex items-center gap-2">
+                    <input type="checkbox" id="service-enabled" checked class="rounded">
+                    <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Enabled</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="p-6 border-t border-gray-200 dark:border-gray-700 flex gap-3 justify-end sticky bottom-0 bg-white dark:bg-dark-card">
+            <button id="modal-cancel" class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-800">Cancel</button>
+            <button id="modal-confirm" class="px-4 py-2 bg-primary text-white rounded-lg hover:bg-blue-600">Save Service</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentServiceId = null;
+    const modal = document.getElementById('service-modal');
+    const addBtn = document.getElementById('add-service-btn');
+    const cancelBtn = document.getElementById('modal-cancel');
+    const confirmBtn = document.getElementById('modal-confirm');
+
+    // Load services
+    async function loadServices() {
+        try {
+            const res = await fetch('/api/refresh-services');
+            const data = await res.json();
+            
+            const list = document.getElementById('services-list');
+            if (!data.services || data.services.length === 0) {
+                list.innerHTML = '<div class="flex items-center justify-center h-full text-gray-400"><p>No refresh services configured yet</p></div>';
+                return;
+            }
+
+            list.innerHTML = data.services.map(service => `
+                <div class="border-b border-gray-100 dark:border-gray-800 p-4 hover:bg-gray-50 dark:hover:bg-slate-800/50 transition-colors">
+                    <div class="flex items-start justify-between gap-4">
+                        <div class="flex-1">
+                            <div class="flex items-center gap-2 mb-1">
+                                <h3 class="font-bold text-gray-900 dark:text-white">${service.name}</h3>
+                                <span class="px-2 py-0.5 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 text-xs rounded-full font-mono">${service.prefix}</span>
+                                ${service.enabled ? '<span class="px-2 py-0.5 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400 text-xs rounded-full">Enabled</span>' : '<span class="px-2 py-0.5 bg-gray-100 dark:bg-gray-900/30 text-gray-700 dark:text-gray-400 text-xs rounded-full">Disabled</span>'}
+                            </div>
+                            <p class="text-sm text-gray-600 dark:text-gray-400 mb-2 break-all">${service.url}</p>
+                            <p class="text-xs text-gray-500 dark:text-gray-500">Created: ${new Date(service.date).toLocaleString()}</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="editService('${service._id}')" class="p-2 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-colors" title="Edit">
+                                <i class="ri-edit-line"></i>
+                            </button>
+                            <button onclick="deleteService('${service._id}', '${service.name}')" class="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors" title="Delete">
+                                <i class="ri-delete-bin-line"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        } catch (err) {
+            alert('Error loading services: ' + err.message);
+        }
+    }
+
+    function openModal(service = null) {
+        currentServiceId = service?._id || null;
+        
+        if (service) {
+            document.getElementById('service-name').value = service.name;
+            document.getElementById('service-prefix').value = service.prefix;
+            document.getElementById('service-url').value = service.url;
+            document.getElementById('service-method').value = service.method || 'POST';
+            document.getElementById('service-phone-field').value = service.phoneField || 'phone_number';
+            document.getElementById('service-success-keyword').value = service.successKeyword || '"status":true';
+            document.getElementById('service-headers').value = JSON.stringify(service.headers || {}, null, 2);
+            document.getElementById('service-enabled').checked = service.enabled !== false;
+            confirmBtn.textContent = 'Update Service';
+        } else {
+            document.getElementById('service-name').value = '';
+            document.getElementById('service-prefix').value = '';
+            document.getElementById('service-url').value = '';
+            document.getElementById('service-method').value = 'POST';
+            document.getElementById('service-phone-field').value = 'phone_number';
+            document.getElementById('service-success-keyword').value = '"status":true';
+            document.getElementById('service-headers').value = '{}';
+            document.getElementById('service-enabled').checked = true;
+            confirmBtn.textContent = 'Add Service';
+        }
+        
+        modal.classList.remove('hidden');
+    }
+
+    addBtn.addEventListener('click', () => openModal());
+    cancelBtn.addEventListener('click', () => modal.classList.add('hidden'));
+
+    confirmBtn.addEventListener('click', async () => {
+        const name = document.getElementById('service-name').value.trim();
+        const prefix = document.getElementById('service-prefix').value.trim();
+        const url = document.getElementById('service-url').value.trim();
+        const method = document.getElementById('service-method').value;
+        const phoneField = document.getElementById('service-phone-field').value.trim();
+        const successKeyword = document.getElementById('service-success-keyword').value.trim();
+        const enabled = document.getElementById('service-enabled').checked;
+        
+        if (!name || !prefix || !url) {
+            alert('Please fill in name, prefix, and URL');
+            return;
+        }
+
+        let headers = {};
+        try {
+            headers = JSON.parse(document.getElementById('service-headers').value);
+        } catch (e) {
+            alert('Invalid JSON in headers: ' + e.message);
+            return;
+        }
+
+        try {
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i class="ri-loader-4-line animate-spin"></i>';
+
+            const endpoint = currentServiceId ? `/api/refresh-services/${currentServiceId}` : '/api/refresh-services';
+            const method_http = currentServiceId ? 'PUT' : 'POST';
+
+            const res = await fetch(endpoint, {
+                method: method_http,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, prefix, url, method, phoneField, successKeyword, headers, enabled })
+            });
+
+            const data = await res.json();
+            if (data.success) {
+                modal.classList.add('hidden');
+                loadServices();
+            } else {
+                alert('Error: ' + data.error);
+            }
+        } catch (err) {
+            alert('Failed: ' + err.message);
+        } finally {
+            confirmBtn.disabled = false;
+            confirmBtn.innerHTML = currentServiceId ? 'Update Service' : 'Add Service';
+        }
+    });
+
+    window.editService = function(serviceId) {
+        const service = document.querySelector(`[data-id="${serviceId}"]`);
+        // Re-fetch to get full service data
+        fetch(`/api/refresh-services?id=${serviceId}`).then(r => r.json()).then(data => {
+            const svc = data.services.find(s => s._id === serviceId);
+            if (svc) openModal(svc);
+        });
+    };
+
+    window.deleteService = function(serviceId, name) {
+        if (!confirm(`Delete "${name}"?`)) return;
+        
+        fetch(`/api/refresh-services/${serviceId}`, { method: 'DELETE' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.success) {
+                    loadServices();
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            });
+    };
+
+    // Initial load
+    loadServices();
+</script>
+
+<%- include('../partials/footer') %>

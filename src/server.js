@@ -502,118 +502,95 @@ app.delete("/api/exclusion-keywords/:keyword", async (req, res) => {
 });
 
 // Refresh Service Management APIs
-app.get("/api/refresh-service", async (req, res) => {
+app.get("/api/refresh-services", async (req, res) => {
     try {
         if (!req.bot) return res.status(400).json({ error: "No bot selected" });
-        const service = await RefreshService.findOne({ botId: req.bot._mongoId });
-        res.json({ success: true, service: service || null });
+        const services = await req.bot.getRefreshServices();
+        res.json({ success: true, services });
     } catch (err) {
-        logger.error("Get Refresh Service Error:", err);
+        logger.error("Get Refresh Services Error:", err);
         res.status(500).json({ error: err.message });
     }
 });
 
-app.post("/api/refresh-service", async (req, res) => {
+app.post("/api/refresh-services", async (req, res) => {
     try {
         if (!req.bot) return res.status(400).json({ error: "No bot selected" });
-        const { url, headers, phoneField, method, successKeyword, enabled } = req.body;
+        const { name, prefix, url, phoneField, method, successKeyword, headers, enabled } = req.body;
         
-        if (!url || url.trim().length === 0) {
-            return res.status(400).json({ error: "URL is required" });
+        if (!name || name.trim().length === 0) return res.status(400).json({ error: "Name is required" });
+        if (!prefix || prefix.trim().length === 0) return res.status(400).json({ error: "Prefix is required" });
+        if (!url || url.trim().length === 0) return res.status(400).json({ error: "URL is required" });
+
+        const result = await req.bot.addRefreshService(name, prefix, url, phoneField, method, successKeyword, headers);
+        if (!result.success) {
+            return res.status(400).json({ error: result.error });
         }
 
-        const service = await RefreshService.findOneAndUpdate(
-            { botId: req.bot._mongoId },
-            {
-                botId: req.bot._mongoId,
-                url: url.trim(),
-                headers: headers || {},
-                phoneField: phoneField || 'phone_number',
-                method: method || 'POST',
-                successKeyword: successKeyword || '"status":true',
-                enabled: enabled !== false
-            },
-            { upsert: true, new: true }
-        );
-
-        res.json({ success: true, service });
+        req.bot.log("info", `✅ Added refresh service: ${name} (${prefix})`);
+        res.json({ success: true, service: result.service });
     } catch (err) {
-        logger.error("Save Refresh Service Error:", err);
+        logger.error("Add Refresh Service Error:", err);
         res.status(500).json({ error: err.message });
     }
 });
 
-app.post("/api/refresh-number", async (req, res) => {
+app.put("/api/refresh-services/:serviceId", async (req, res) => {
     try {
         if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        const { serviceId } = req.params;
+        const updates = req.body;
+
+        const result = await req.bot.updateRefreshService(serviceId, updates);
+        if (!result.success) {
+            return res.status(400).json({ error: result.error });
+        }
+
+        req.bot.log("info", `✅ Updated refresh service: ${updates.name || 'Unknown'}`);
+        res.json({ success: true, service: result.service });
+    } catch (err) {
+        logger.error("Update Refresh Service Error:", err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.delete("/api/refresh-services/:serviceId", async (req, res) => {
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        const { serviceId } = req.params;
+
+        const result = await req.bot.deleteRefreshService(serviceId);
+        if (!result.success) {
+            return res.status(400).json({ error: result.error });
+        }
+
+        req.bot.log("info", `✅ Deleted refresh service`);
+        res.json({ success: true });
+    } catch (err) {
+        logger.error("Delete Refresh Service Error:", err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Trigger refresh with prefix
+app.post("/api/refresh-number/:prefix", async (req, res) => {
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        const { prefix } = req.params;
         const { phoneNumber } = req.body;
         
         if (!phoneNumber || phoneNumber.trim().length === 0) {
             return res.status(400).json({ error: "Phone number is required" });
         }
 
-        const service = await RefreshService.findOne({ botId: req.bot._mongoId, enabled: true });
-        if (!service) {
-            return res.status(400).json({ error: "Refresh service not configured" });
-        }
-
-        // Call the refresh service
-        const refreshResult = await callRefreshService(service, phoneNumber);
+        const result = await req.bot.refreshNumberWithService(phoneNumber, prefix);
         
-        if (refreshResult.success) {
-            req.bot.log("info", `✅ Refreshed number ${phoneNumber}`);
-        } else {
-            req.bot.log("warn", `⚠️ Failed to refresh ${phoneNumber}: ${refreshResult.message}`);
-        }
-
-        res.json({ success: true, result: refreshResult });
+        res.json({ success: result !== false, result });
     } catch (err) {
         logger.error("Refresh Number Error:", err);
         res.status(500).json({ error: err.message });
     }
 });
-
-async function callRefreshService(service, phoneNumber) {
-    try {
-        const fetch = (await import('node-fetch')).default;
-        
-        let body = null;
-        let fetchOptions = {
-            method: service.method || 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                ...service.headers
-            }
-        };
-
-        if (service.method === 'POST') {
-            body = new URLSearchParams();
-            body.append(service.phoneField || 'phone_number', phoneNumber);
-            fetchOptions.body = body;
-        } else {
-            // GET request - append to URL
-            const url = new URL(service.url);
-            url.searchParams.append(service.phoneField || 'phone_number', phoneNumber);
-            fetchOptions.url = url.toString();
-        }
-
-        const response = await fetch(service.method === 'GET' ? fetchOptions.url : service.url, fetchOptions);
-        const responseText = await response.text();
-        
-        const isSuccess = responseText.includes(service.successKeyword || '"status":true');
-        
-        return {
-            success: isSuccess,
-            message: isSuccess ? 'Number refreshed successfully' : 'Refresh failed or returned unexpected response',
-            response: responseText.substring(0, 200) // Log first 200 chars
-        };
-    } catch (err) {
-        return {
-            success: false,
-            message: err.message
-        };
-    }
-}
 
 // --- SSR ROUTES ---
 
@@ -649,6 +626,10 @@ app.get("/", async (req, res) => {
 
 app.get("/migration-history", (req, res) => {
     res.render("pages/migration-history", { title: "Migration History", page: "migration-history" });
+});
+
+app.get("/refresh-services", (req, res) => {
+    res.render("pages/refresh-services", { title: "Refresh Services", page: "refresh-services" });
 });
 
 app.get("/api/migration-history", async (req, res) => {

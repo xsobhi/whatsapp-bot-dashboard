@@ -295,6 +295,10 @@
                 <i class="ri-refresh-line text-lg"></i>
                 <span class="font-medium"><%= t('refresh_groups') %></span>
             </a>
+            <a href="/refresh-services" class="flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors <%= page === 'refresh-services' ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400' : 'text-gray-600 dark:text-dark-muted hover:bg-gray-100 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white' %>">
+                <i class="ri-api-line text-lg"></i>
+                <span class="font-medium">Refresh Services</span>
+            </a>
             <a href="/migration-history" class="flex items-center gap-3 px-4 py-2.5 rounded-lg transition-colors <%= page === 'migration-history' ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400' : 'text-gray-600 dark:text-dark-muted hover:bg-gray-100 dark:hover:bg-slate-700/50 hover:text-gray-900 dark:hover:text-white' %>">
                 <i class="ri-history-line text-lg"></i>
                 <span class="font-medium"><%= t('migration_history') %></span>

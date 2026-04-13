@@ -836,9 +836,14 @@ class BotInstance {
         return false;
     }
 
-    async refreshNumberWithService(phoneNumber) {
+    async refreshNumberWithService(phoneNumber, prefix = null) {
         try {
-            const service = await RefreshService.findOne({ botId: this._mongoId, enabled: true });
+            let query = { botId: this._mongoId, enabled: true };
+            if (prefix) {
+                query.prefix = prefix;
+            }
+            
+            const service = await RefreshService.findOne(query);
             if (!service) {
                 return null; // Service not configured, skip refresh
             }
@@ -870,15 +875,55 @@ class BotInstance {
             const isSuccess = responseText.includes(service.successKeyword || '"status":true');
             
             if (isSuccess) {
-                this.log("info", `✅ Refreshed: ${phoneNumber}`);
+                this.log("info", `✅ Refreshed ${service.name}: ${phoneNumber}`);
                 return true;
             } else {
-                this.log("warn", `⚠️ Failed to refresh: ${phoneNumber}`);
+                this.log("warn", `⚠️ Failed to refresh with ${service.name}: ${phoneNumber}`);
                 return false;
             }
         } catch (err) {
             this.log("warn", `Refresh service error for ${phoneNumber}: ${err.message}`);
             return false;
+        }
+    }
+
+    async getRefreshServices() {
+        return await RefreshService.find({ botId: this._mongoId }).sort({ date: -1 });
+    }
+
+    async addRefreshService(name, prefix, url, phoneField, method, successKeyword, headers) {
+        try {
+            const service = await RefreshService.create({
+                botId: this._mongoId,
+                name: name.trim(),
+                prefix: prefix.trim(),
+                url: url.trim(),
+                phoneField: phoneField || 'phone_number',
+                method: method || 'POST',
+                successKeyword: successKeyword || '"status":true',
+                headers: headers || {}
+            });
+            return { success: true, service };
+        } catch (err) {
+            return { success: false, error: err.message };
+        }
+    }
+
+    async updateRefreshService(serviceId, updates) {
+        try {
+            const service = await RefreshService.findByIdAndUpdate(serviceId, updates, { new: true });
+            return { success: true, service };
+        } catch (err) {
+            return { success: false, error: err.message };
+        }
+    }
+
+    async deleteRefreshService(serviceId) {
+        try {
+            await RefreshService.findByIdAndDelete(serviceId);
+            return { success: true };
+        } catch (err) {
+            return { success: false, error: err.message };
         }
     }
 
