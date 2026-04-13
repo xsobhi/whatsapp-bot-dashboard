@@ -647,7 +647,25 @@ class BotInstance {
                     
                     // Attempt to add participant - returns object with result codes per participant
                     const addResult = await freshTargetGroup.addParticipants([id]);
-                    const participantResult = addResult[id]; // Get result for this specific participant
+                    
+                    // Handle different response types
+                    let participantResult = null;
+                    
+                    if (typeof addResult === 'string') {
+                        // Error message returned as string
+                        if (addResult.includes("no admin rights")) {
+                            this.log("error", `⚠️ ADMIN RIGHTS REQUIRED: ${addResult}`);
+                            this.log("error", `Bot account must be an ADMIN in group "${targetName}" to add members!`);
+                            break; // Exit loop - can't proceed without admin rights
+                        } else {
+                            this.log("error", `Unexpected error for ${id}: ${addResult}`);
+                            state.processedIds.push(id);
+                            await state.save();
+                            continue;
+                        }
+                    } else if (typeof addResult === 'object' && addResult !== null) {
+                        participantResult = addResult[id]; // Get result for this specific participant
+                    }
                     
                     if (!participantResult) {
                         this.log("warn", `No result returned for ${id}. Full result: ${JSON.stringify(addResult)}`);
@@ -684,6 +702,11 @@ class BotInstance {
 
                     await utils.delay(config.DELAY_MIN_MS);
                 } catch (e) { 
+                    if (e.message && e.message.includes("no admin rights")) {
+                        this.log("error", `⚠️ ADMIN RIGHTS REQUIRED: ${e.message}`);
+                        this.log("error", `Bot account must be an ADMIN in group "${targetName}" to add members!`);
+                        break; // Stop migration - can't proceed without admin rights
+                    }
                     this.log("error", `Failed to add ${id}: ${e.message}`);
                     state.processedIds.push(id); 
                     await state.save();
