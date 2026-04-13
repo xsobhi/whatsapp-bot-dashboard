@@ -592,6 +592,18 @@ app.post("/api/refresh-number/:prefix", async (req, res) => {
     }
 });
 
+// Initialize default refresh services
+app.post("/api/refresh-services/init-defaults", async (req, res) => {
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        await req.bot.initializeDefaultRefreshServices();
+        res.json({ success: true, message: "Default services initialized" });
+    } catch (err) {
+        logger.error("Init Defaults Error:", err);
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // --- SSR ROUTES ---
 
 app.get("/", async (req, res) => {

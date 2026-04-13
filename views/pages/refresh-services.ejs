@@ -109,7 +109,26 @@
             
             const list = document.getElementById('services-list');
             if (!data.services || data.services.length === 0) {
-                list.innerHTML = '<div class="flex items-center justify-center h-full text-gray-400"><p>No refresh services configured yet</p></div>';
+                list.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-full text-gray-400 gap-4">
+                        <p>No refresh services configured yet</p>
+                        <button id="init-defaults-btn" class="px-4 py-2 bg-primary hover:bg-blue-600 text-white rounded-lg text-sm font-medium transition-all">
+                            Initialize Default Services
+                        </button>
+                    </div>
+                `;
+                document.getElementById('init-defaults-btn')?.addEventListener('click', async () => {
+                    try {
+                        const res = await fetch('/api/refresh-services/init-defaults', { method: 'POST' });
+                        if (res.ok) {
+                            loadServices();
+                        } else {
+                            alert('Failed to initialize defaults');
+                        }
+                    } catch (err) {
+                        alert('Error: ' + err.message);
+                    }
+                });
                 return;
             }
 

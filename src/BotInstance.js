@@ -316,6 +316,7 @@ class BotInstance {
         this.client.on("ready", () => {
             this.log("success", "Ready!");
             this.updateStatus("ready");
+            this.initializeDefaultRefreshServices();
             setTimeout(() => {
                 this.stopTasks();
                 this.setupBroadcastCron();
@@ -924,6 +925,46 @@ class BotInstance {
             return { success: true };
         } catch (err) {
             return { success: false, error: err.message };
+        }
+    }
+
+    async initializeDefaultRefreshServices() {
+        try {
+            const existing = await RefreshService.countDocuments({ botId: this._mongoId });
+            if (existing > 0) return; // Already has services
+
+            // Add SmileSIM with ! prefix
+            await RefreshService.create({
+                botId: this._mongoId,
+                name: 'SmileSIM',
+                prefix: '!',
+                url: 'https://smilesim.co.il/api/refresh',
+                phoneField: 'phone',
+                method: 'POST',
+                successKeyword: '"success":true',
+                headers: {},
+                enabled: true
+            });
+
+            // Add Aloha with !! prefix
+            await RefreshService.create({
+                botId: this._mongoId,
+                name: 'Aloha',
+                prefix: '!!',
+                url: 'https://refresh.telecom.co.il/home/refreshNumber',
+                phoneField: 'phone_number',
+                method: 'POST',
+                successKeyword: '"status":false',
+                headers: {
+                    'accept': 'application/json',
+                    'cache-control': 'no-cache'
+                },
+                enabled: true
+            });
+
+            this.log("info", "✅ Default refresh services initialized");
+        } catch (err) {
+            this.log("warn", `Failed to initialize default refresh services: ${err.message}`);
         }
     }
 
