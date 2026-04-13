@@ -55,6 +55,7 @@ module.exports = {
     "source_groups.txt",
     "target_group.txt",
     "excluded_members.json",
+    "exclusion_keywords.json",
     "schedules.json",
     "refresh_groups.txt"
   ]
