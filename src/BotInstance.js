@@ -931,6 +931,9 @@ class BotInstance {
                         if (msg.includes('last') && msg.includes('6') && msg.includes('hour')) {
                             this.log("warn", `⚠️ ${service.name}: Number was updated in past 6 hours`);
                             return { success: false, message: `تم تحديث الرقم ${phoneNumber} في الساعات الـ 6 الماضية، يرجى الانتظار قبل المحاولة مرة أخرى` };
+                        } else if (msg.includes('invalid') || msg.includes('not found') || msg.includes('not in') || msg.includes('system') || msg.includes('wrong')) {
+                            this.log("warn", `⚠️ ${service.name}: Invalid number`);
+                            return { success: false, message: `الرقم ${phoneNumber} غير موجود في النظام أو غير صحيح` };
                         } else {
                             this.log("warn", `⚠️ Failed to refresh with ${service.name}: ${responseData.message}`);
                             return { success: false, message: `تعذر تحديث الرقم ${phoneNumber}: ${responseData.message}` };
