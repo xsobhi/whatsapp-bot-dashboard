@@ -15,6 +15,7 @@ const Bot = require("./models/Bot");
 const User = require("./models/User");
 const Schedule = require("./models/Schedule");
 const ExcludedMember = require("./models/ExcludedMember");
+const ExclusionKeyword = require("./models/ExclusionKeyword");
 const MigrationState = require("./models/MigrationState");
 
 // Helpers to replace FS operations for specific fields
@@ -564,6 +565,10 @@ class BotInstance {
             const excludedDocs = await ExcludedMember.find({ botId: this._mongoId });
             const excludedNumbers = new Set(excludedDocs.map(e => e.number));
 
+            // Load exclusion keywords
+            const keywordDocs = await ExclusionKeyword.find({ botId: this._mongoId });
+            const excludedKeywords = new Set(keywordDocs.map(k => k.keyword.toLowerCase()));
+
             const chats = await this.getChatsSafe();
             let targetGroup = chats.find(c => c.isGroup && c.name === targetName);
             if (!targetGroup) {
@@ -576,6 +581,7 @@ class BotInstance {
             // Ensure target participants are loaded
             if (!targetGroup.participants || targetGroup.participants.length === 0) {
                 try {
+                    this.log("info", `Migration: Attempting to refresh participants for "${targetName}"...`);
                     targetGroup = await this.client.getChatById(targetGroup.id._serialized);
                     this.log("info", `Migration: Refreshed target group - ${targetGroup.participants?.length || 0} current members`);
                 } catch (e) {
@@ -583,6 +589,28 @@ class BotInstance {
                 }
             } else {
                 this.log("info", `Migration: Target group has ${targetGroup.participants.length} current members`);
+            }
+
+            // Check bot's role in the target group
+            try {
+                if (!this.client.info) {
+                    this.log("warn", `Migration: Client info not available yet`);
+                } else {
+                    const botNumber = this.client.info.wid?.user;
+                    if (!botNumber) {
+                        this.log("warn", `Migration: Could not determine bot number from client.info`);
+                    } else {
+                        const botParticipant = targetGroup.participants?.find(p => p.id?.user === botNumber);
+                        if (botParticipant) {
+                            const isAdmin = botParticipant.isAdmin;
+                            this.log("info", `Migration: Bot admin status in group: ${isAdmin ? '✓ ADMIN' : '✗ NOT ADMIN'}`);
+                        } else {
+                            this.log("warn", `Migration: Bot (${botNumber}) not found in group participants (${targetGroup.participants?.length || 0} total)`);
+                        }
+                    }
+                }
+            } catch (e) {
+                this.log("warn", `Migration: Could not check bot admin status: ${e.message}`);
             }
 
             // Get Candidates
@@ -635,6 +663,15 @@ class BotInstance {
                 const id = finalIds[i];
                 try {
                     const name = await this.getContactSafe(id);
+                    
+                    // Check if name contains excluded keywords
+                    if (this.hasExcludedKeyword(name, excludedKeywords)) {
+                        this.log("info", `⏭️ Skipped: ${name} (contains excluded keyword)`);
+                        state.processedIds.push(id);
+                        await state.save();
+                        continue;
+                    }
+                    
                     this.log("info", `Adding: ${name} (${id.split('@')[0]})`);
                     
                     // Refresh targetGroup reference before each operation to prevent detached frame errors
@@ -760,6 +797,42 @@ class BotInstance {
             // Likely duplicate
             return false;
         }
+    }
+
+    async addExclusionKeyword(keyword) {
+        try {
+            await ExclusionKeyword.create({
+                botId: this._mongoId,
+                keyword: keyword.toLowerCase().trim()
+            });
+            return true;
+        } catch(e) {
+            // Likely duplicate
+            return false;
+        }
+    }
+
+    async removeExclusionKeyword(keyword) {
+        const result = await ExclusionKeyword.deleteOne({
+            botId: this._mongoId,
+            keyword: keyword.toLowerCase().trim()
+        });
+        return result.deletedCount > 0;
+    }
+
+    async getExclusionKeywords() {
+        const keywords = await ExclusionKeyword.find({ botId: this._mongoId }).sort({ date: -1 });
+        return keywords.map(k => ({ keyword: k.keyword, date: k.date }));
+    }
+
+    hasExcludedKeyword(name, excludedKeywords) {
+        const nameLower = (name || "").toLowerCase();
+        for (const keyword of excludedKeywords) {
+            if (nameLower.includes(keyword)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     async getGroups() { 
