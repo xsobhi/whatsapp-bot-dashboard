@@ -40,6 +40,7 @@ class BotInstance {
         this.status = "disconnected";
         this.isRestarting = false;
         this.contactCache = new Map();
+        this.refreshRateLimits = new Map();
         
         // Cron tasks
         this.broadcastTasks = [];
@@ -214,10 +215,26 @@ class BotInstance {
         
         this.client.on("message", async (msg) => {
             try {
-                if (!msg.body || !msg.body.trim().startsWith("!")) return;
+                if (!msg.body || !msg.body.trim()) return;
                 
                 const body = msg.body.trim();
-                const phone = utils.extractPhone ? utils.extractPhone(body) : body.match(/\b0\d{8,10}\b/)?.[0];
+                
+                // Check for refresh command prefixes (!, !!)
+                let prefix = null;
+                let phoneStr = null;
+                
+                if (body.startsWith("!!")) {
+                    prefix = "!!";
+                    phoneStr = body.substring(2).trim();
+                } else if (body.startsWith("!")) {
+                    prefix = "!";
+                    phoneStr = body.substring(1).trim();
+                } else {
+                    return; // Not a refresh command
+                }
+                
+                // Extract phone number
+                const phone = utils.extractPhone ? utils.extractPhone(phoneStr) : phoneStr.match(/\b0?\d{8,10}\b/)?.[0];
                 if (!phone) return;
 
                 const settings = await this.getSettings();
@@ -276,25 +293,35 @@ class BotInstance {
                 curLimit.count += 1;
                 this.refreshRateLimits.set(fromId, curLimit);
 
-                // Call the API
-                this.log("info", `Refreshing number ${phone} requested by ${fromId}`);
-                const baseUrl = process.env.BASE_URL || "https://rn.smilesim.net/";
-                const result = await refreshPhoneNumber(phone, baseUrl);
-
-                let reply;
-                if (result.status === "SUCCESS") {
-                  reply = `${result.message || `تم تحديث رقمك ${phone} بنجاح`} | ESIM & SIM HUNTER`;
-                } else if (result.status === "WAIT") {
-                  reply = `${result.message || `تم تحديث الرقم ${phone} قبل قليل، الرجاء الانتظار ثم المحاولة مرة أخرى`} | ESIM & SIM HUNTER`;
-                } else if (result.status === "BLOCKED") {
-                  reply = `${result.message || `تعذر تحديث الرقم ${phone} بسبب حظر/حماية الموقع. حاول لاحقاً`} | ESIM & SIM HUNTER`;
-                } else if (result.status === "HTTP_ERROR") {
-                  reply = `تعذر تحديث الرقم ${phone} بسبب خطأ في الاتصال (${result.http_status}) | ESIM & SIM HUNTER`;
+                // Try to use the new refresh service system
+                this.log("info", `🔄 Refresh triggered with prefix '${prefix}': ${phone} requested by ${fromId}`);
+                
+                const result = await this.refreshNumberWithService(phone, prefix);
+                
+                if (result === null) {
+                    // No service configured for this prefix, fallback to old SmileSIM
+                    this.log("warn", `No refresh service configured for prefix '${prefix}', falling back to SmileSIM`);
+                    const baseUrl = process.env.BASE_URL || "https://rn.smilesim.net/";
+                    const legacyResult = await refreshPhoneNumber(phone, baseUrl);
+                    
+                    let reply;
+                    if (legacyResult.status === "SUCCESS") {
+                        reply = `${legacyResult.message || `تم تحديث رقمك ${phone} بنجاح`} | ESIM & SIM HUNTER`;
+                    } else if (legacyResult.status === "WAIT") {
+                        reply = `${legacyResult.message || `تم تحديث الرقم ${phone} قبل قليل، الرجاء الانتظار ثم المحاولة مرة أخرى`} | ESIM & SIM HUNTER`;
+                    } else if (legacyResult.status === "BLOCKED") {
+                        reply = `${legacyResult.message || `تعذر تحديث الرقم ${phone} بسبب حظر/حماية الموقع. حاول لاحقاً`} | ESIM & SIM HUNTER`;
+                    } else if (legacyResult.status === "HTTP_ERROR") {
+                        reply = `تعذر تحديث الرقم ${phone} بسبب خطأ في الاتصال (${legacyResult.http_status}) | ESIM & SIM HUNTER`;
+                    } else {
+                        reply = `تعذر التأكد من نتيجة تحديث الرقم ${phone}. حاول لاحقاً | ESIM & SIM HUNTER`;
+                    }
+                    await msg.reply(reply);
+                } else if (result === true) {
+                    await msg.reply(`✅ تم تحديث الرقم ${phone} بنجاح | ESIM & SIM HUNTER`);
                 } else {
-                  reply = `تعذر التأكد من نتيجة تحديث الرقم ${phone}. حاول لاحقاً | ESIM & SIM HUNTER`;
+                    await msg.reply(`❌ تعذر تحديث الرقم ${phone}. حاول لاحقاً | ESIM & SIM HUNTER`);
                 }
-
-                await msg.reply(reply);
 
             } catch (err) {
                 this.log("error", "Refresh Message Error: " + err.message);
