@@ -4,7 +4,7 @@ const Schema = mongoose.Schema;
 const RefreshServiceSchema = new Schema({
     botId: { type: Schema.Types.ObjectId, ref: 'Bot', required: true },
     name: { type: String, required: true }, // e.g., "SmileSIM", "Aloha"
-    prefix: { type: String, required: true, unique: true }, // e.g., "!", "!!"
+    prefix: { type: String, required: true }, // e.g., "!", "!!"
     enabled: { type: Boolean, default: true },
     url: { type: String, required: true },
     phoneField: { type: String, default: 'phone_number' }, // The parameter name expected by the service
@@ -15,7 +15,7 @@ const RefreshServiceSchema = new Schema({
     updatedAt: { type: Date, default: Date.now }
 });
 
-// Multiple services per bot, but unique prefix per bot
+// Compound unique index: multiple services per bot, but unique prefix per bot
 RefreshServiceSchema.index({ botId: 1, prefix: 1 }, { unique: true });
 
 module.exports = mongoose.model('RefreshService', RefreshServiceSchema);
