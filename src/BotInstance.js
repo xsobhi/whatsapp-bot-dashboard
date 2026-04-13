@@ -277,31 +277,38 @@ class BotInstance {
                 // Try to use the new refresh service system
                 this.log("info", `🔄 Refresh triggered with prefix '${prefix}': ${phone} requested by ${fromId}`);
                 
-                const result = await this.refreshNumberWithService(phone, prefix);
-                
-                if (result === null) {
-                    // No service configured for this prefix, fallback to old SmileSIM
-                    this.log("warn", `No refresh service configured for prefix '${prefix}', falling back to SmileSIM`);
+                // For SmileSIM, use the legacy detailed response format
+                if (prefix === '!') {
                     const baseUrl = process.env.BASE_URL || "https://rn.smilesim.net/";
-                    const legacyResult = await refreshPhoneNumber(phone, baseUrl);
+                    const result = await refreshPhoneNumber(phone, baseUrl);
+                    this.log("info", `📊 SmileSIM Response: ${JSON.stringify(result)}`);
                     
                     let reply;
-                    if (legacyResult.status === "SUCCESS") {
-                        reply = `${legacyResult.message || `تم تحديث رقمك ${phone} بنجاح`} | ESIM & SIM HUNTER`;
-                    } else if (legacyResult.status === "WAIT") {
-                        reply = `${legacyResult.message || `تم تحديث الرقم ${phone} قبل قليل، الرجاء الانتظار ثم المحاولة مرة أخرى`} | ESIM & SIM HUNTER`;
-                    } else if (legacyResult.status === "BLOCKED") {
-                        reply = `${legacyResult.message || `تعذر تحديث الرقم ${phone} بسبب حظر/حماية الموقع. حاول لاحقاً`} | ESIM & SIM HUNTER`;
-                    } else if (legacyResult.status === "HTTP_ERROR") {
-                        reply = `تعذر تحديث الرقم ${phone} بسبب خطأ في الاتصال (${legacyResult.http_status}) | ESIM & SIM HUNTER`;
+                    if (result.status === "SUCCESS") {
+                        reply = `${result.message || `تم تحديث رقمك ${phone} بنجاح`} | ESIM & SIM HUNTER`;
+                    } else if (result.status === "WAIT") {
+                        reply = `${result.message || `تم تحديث الرقم ${phone} قبل قليل، الرجاء الانتظار ثم المحاولة مرة أخرى`} | ESIM & SIM HUNTER`;
+                    } else if (result.status === "BLOCKED") {
+                        reply = `${result.message || `تعذر تحديث الرقم ${phone} بسبب حظر/حماية الموقع. حاول لاحقاً`} | ESIM & SIM HUNTER`;
+                    } else if (result.status === "HTTP_ERROR") {
+                        reply = `تعذر تحديث الرقم ${phone} بسبب خطأ في الاتصال (${result.http_status}) | ESIM & SIM HUNTER`;
                     } else {
                         reply = `تعذر التأكد من نتيجة تحديث الرقم ${phone}. حاول لاحقاً | ESIM & SIM HUNTER`;
                     }
                     await msg.reply(reply);
-                } else if (result === true) {
-                    await msg.reply(`✅ تم تحديث الرقم ${phone} بنجاح | ESIM & SIM HUNTER`);
                 } else {
-                    await msg.reply(`❌ تعذر تحديث الرقم ${phone}. حاول لاحقاً | ESIM & SIM HUNTER`);
+                    // For other services, use the generic service handler
+                    const result = await this.refreshNumberWithService(phone, prefix);
+                    
+                    if (result === null) {
+                        // No service configured for this prefix
+                        this.log("warn", `No refresh service configured for prefix '${prefix}'`);
+                        await msg.reply(`❌ لم يتم تكوين خدمة تحديث للبادئة '${prefix}' | ESIM & SIM HUNTER`);
+                    } else if (result === true) {
+                        await msg.reply(`✅ تم تحديث الرقم ${phone} بنجاح | ESIM & SIM HUNTER`);
+                    } else {
+                        await msg.reply(`❌ تعذر تحديث الرقم ${phone}. حاول لاحقاً | ESIM & SIM HUNTER`);
+                    }
                 }
 
             } catch (err) {
@@ -892,6 +899,8 @@ class BotInstance {
 
             const response = await fetch(url, fetchOptions);
             const responseText = await response.text();
+            
+            this.log("info", `📊 ${service.name} Response: ${responseText}`);
             
             const isSuccess = responseText.includes(service.successKeyword || '"status":true');
             
