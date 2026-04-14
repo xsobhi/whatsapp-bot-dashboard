@@ -4,3 +4,5 @@
 /.wwebjs_cache
 /.wwebjs*
 /bots*
+core
+*.zip

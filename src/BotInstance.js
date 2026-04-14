@@ -39,6 +39,7 @@ class BotInstance {
         this.lastQrCode = null;
         this.status = "disconnected";
         this.isRestarting = false;
+        this.restartCount = 0;
         this.contactCache = new Map();
         
         // Cron tasks
@@ -120,28 +121,39 @@ class BotInstance {
         
         try {
             this.cleanupBrowserSession();
+            
+            // Use default puppeteer browser
+            const puppeteerConfig = {
+                executablePath: '/usr/bin/chromium',
+                headless: config.IS_HEADLESS,
+                args: [
+                    "--no-sandbox",
+                    "--disable-setuid-sandbox",
+                    "--disable-dev-shm-usage",
+                    "--disable-gpu",
+                    "--disable-software-rasterizer",
+                    "--disable-accelerated-2d-canvas",
+                    "--disable-extensions",
+                    "--disable-default-apps",
+                    "--disable-component-extensions-with-background-pages",
+                    "--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints,PaintHolding,TranslateUI",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--no-zygote",
+                    "--disable-background-networking",
+                    "--disable-breakpad",
+                    "--disable-client-side-phishing-detection",
+                    "--disable-popup-blocking",
+                    "--disable-prompt-on-repost",
+                    "--disable-sync",
+                    "--enable-automation",
+                    "--disable-seccomp-filter-sandbox"
+                ],
+            };
+            
             this.client = new Client({
                 authStrategy: new LocalAuth({ clientId: this.id, dataPath: "bots_auth" }),
-                puppeteer: {
-                    executablePath: "/usr/bin/chromium-browser",
-                    headless: config.IS_HEADLESS,
-                    env: {
-                        ...process.env,
-                        DBUS_SESSION_BUS_ADDRESS: process.env.DBUS_SESSION_BUS_ADDRESS || "/dev/null"
-                    },
-                    args: [
-                        "--no-sandbox",
-                        "--disable-setuid-sandbox",
-                        "--disable-extensions",
-                        "--disable-dev-shm-usage",
-                        "--disable-accelerated-2d-canvas",
-                        "--disable-gpu",
-                        "--disable-software-rasterizer",
-                        "--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints,PaintHolding",
-                        "--no-first-run",
-                        "--no-zygote"
-                    ],
-                },
+                puppeteer: puppeteerConfig,
             });
             this.setupEvents();
             this.client.initialize().catch(err => {
@@ -170,7 +182,15 @@ class BotInstance {
         
         this.client = null;
         this.lastQrCode = null;
-        setTimeout(() => { this.isRestarting = false; this.initializeClient(); }, 5000);
+        
+        // Exponential backoff: 5s, 7.5s, 11.25s, 16.875s, 25.3s, 37.9s, 56.9s, caps at 120s
+        // Provides more time for snap/cgroup issues to resolve
+        const retryCount = (this.restartCount || 0) + 1;
+        this.restartCount = retryCount;
+        let delay = Math.min(5000 * Math.pow(1.5, Math.max(0, retryCount - 1)), 120000); // Max 120s
+        
+        this.log("info", `Scheduling restart in ${delay}ms (attempt ${retryCount})`);
+        setTimeout(() => { this.isRestarting = false; this.initializeClient(); }, delay);
     }
 
     updateStatus(status, qr = null) {
@@ -326,11 +346,13 @@ class BotInstance {
         
         this.client.on("authenticated", () => {
             this.updateStatus("authenticated");
+            this.restartCount = 0; // Reset on successful auth
         });
         
         this.client.on("ready", () => {
             this.log("success", "Ready!");
             this.updateStatus("ready");
+            this.restartCount = 0; // Reset on successful ready
             this.initializeDefaultRefreshServices();
             setTimeout(() => {
                 this.stopTasks();

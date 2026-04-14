@@ -4,7 +4,8 @@ module.exports = {
       name: "whatsapp-auto-sender",
       script: "index.js",
       env: {
-        PUPPETEER_EXECUTABLE_PATH: "/usr/bin/chromium-browser"
+        // Remove PUPPETEER_EXECUTABLE_PATH to use bundled version
+        // This avoids snap cgroup issues
       }
     },
   ],
