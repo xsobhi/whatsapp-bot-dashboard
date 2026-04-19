@@ -23,12 +23,12 @@ function init(socketIo) {
     initializeClient();
 }
 
-function initializeClient() {
+function initializeClient(clientId = "client-v2") {
     if (isRestarting) return;
-    logger.info("Initializing WhatsApp Client...");
+    logger.info(`Initializing WhatsApp Client (${clientId})...`);
     try {
         client = new Client({
-            authStrategy: new LocalAuth({ clientId: "client-v2" }),
+            authStrategy: new LocalAuth({ clientId: clientId }),
             puppeteer: {
                 headless: true,
                 args: [
@@ -106,7 +106,8 @@ async function getChatsSafe() {
     const maxRetries = 3;
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-            if (!client || !client.pupPage) throw new Error("Not ready");
+            if (!client) throw new Error("Client is not initialized");
+            if (!client.pupPage) throw new Error("Puppeteer is not ready");
             return await client.getChats();
         } catch (err) {
             if (err.message.includes("detached") || err.message.includes("closed")) {
@@ -149,6 +150,10 @@ function setupBroadcastCron() {
 
 async function broadcastToGroups(groupNamesArray, content) {
     try {
+        if (!client) {
+            logger.warn("Broadcast skipped: Client not initialized");
+            return;
+        }
         const chats = await getChatsSafe();
         const allGroups = chats.filter((chat) => chat.isGroup);
         for (const targetName of groupNamesArray) {
@@ -156,9 +161,13 @@ async function broadcastToGroups(groupNamesArray, content) {
             if (targetGroup) {
                 await targetGroup.sendMessage(content);
                 logger.success(`Broadcast: ${targetName}`);
+            } else {
+                logger.warn(`Group not found for broadcast: ${targetName}`);
             }
         }
-    } catch (error) { logger.error("Broadcast Error", error); }
+    } catch (error) { 
+        logger.error("Broadcast Error", error); 
+    }
 }
 
 function setupMigrationCron() {

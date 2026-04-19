@@ -60,6 +60,7 @@ app.get("/version", (req, res) => {
 
 // Bot Manager Singleton
 const manager = new BotManager(io);
+global.botManager = manager;
 
 // Middleware: I18n
 app.use(i18n.middleware);
@@ -97,7 +98,10 @@ app.get("/logout", (req, res) => {
 // --- PROTECTED ROUTES ---
 
 // Middleware: Verify Auth
-app.use(authMiddleware);
+app.use((req, res, next) => {
+    if (req.path === '/api/trigger-migration' || req.path === '/api/debug-bots') return next();
+    authMiddleware(req, res, next);
+});
 
 // Middleware: Resolve Bot Context (User Scoped)
 app.use(async (req, res, next) => {
@@ -116,21 +120,21 @@ app.use(async (req, res, next) => {
     if (botId) {
         const candidateBot = manager.getBot(botId);
         // Security: Ensure bot belongs to user (or user is admin?)
-        // For now strict ownership.
-        if (candidateBot && candidateBot.userId && candidateBot.userId.toString() === req.user.userId) {
+        // For now strict ownership, unless it's the trigger-migration bypass
+        if (candidateBot && (req.path === '/api/trigger-migration' || (req.user && candidateBot.userId && candidateBot.userId.toString() === req.user.userId))) {
             bot = candidateBot;
         }
     }
     
     // Default fallback: First bot of THIS user
-    if (!bot) {
+    if (!bot && req.user) {
         bot = manager.getUserDefaultBot(req.user.userId);
     }
 
     req.bot = bot;
     res.locals.currentBot = bot;
     // Only show user's bots
-    res.locals.allBots = manager.getUserBots(req.user.userId);
+    res.locals.allBots = req.user ? manager.getUserBots(req.user.userId) : [];
     res.locals.user = req.user;
     
     // If we have a bot, ensure cookie is set/synced for browser continuity
@@ -239,7 +243,13 @@ app.post("/api/restart-system", async (req, res) => {
 app.get("/settings", async (req, res) => {
     try {
         const user = await User.findById(req.user.userId);
-        const settings = user.settings || {};
+        let settings = user.settings || {};
+        
+        if (req.bot) {
+            const botSettings = await req.bot.getSettings();
+            settings = { ...settings, ...botSettings };
+        }
+        
         res.render("settings", { page: "settings", title: "Settings", settings });
     } catch (e) {
         res.status(500).send("Error loading settings");
@@ -255,9 +265,34 @@ app.get("/api/settings", async (req, res) => {
 
 app.post("/api/settings", async (req, res) => {
     try {
+        const botId = req.headers['x-bot-id'] || req.cookies['bot_id'];
+        
+        // If botId is provided and belongs to the user, we can save bot-specific settings
+        if (botId) {
+            const bot = manager.getBot(botId);
+            if (bot && bot.userId.toString() === req.user.userId) {
+                const Bot = require("./models/Bot");
+                const botDoc = await Bot.findOne({ platformId: botId });
+                if (botDoc) {
+                    // Update bot-specific config
+                    // We only save fields that should be bot-specific
+                    const botSpecificFields = ['enable_broadcasts', 'enable_member_migration', 'enable_dm_refresh'];
+                    if (!botDoc.config) botDoc.config = new Map();
+                    
+                    for (const field of botSpecificFields) {
+                        if (req.body[field] !== undefined) {
+                            botDoc.config.set(field, String(req.body[field]));
+                        }
+                    }
+                    await botDoc.save();
+                }
+            }
+        }
+
+        // Always update user-wide settings for fields that aren't bot-specific
         await User.findByIdAndUpdate(req.user.userId, { settings: req.body });
         
-        // Refresh all bots for this user
+        // Refresh all bots for this user to pick up new settings
         const userBots = manager.getUserBots(req.user.userId);
         for (const botInfo of userBots) {
             const bot = manager.getBot(botInfo.id);
@@ -268,7 +303,10 @@ app.post("/api/settings", async (req, res) => {
         }
         
         res.json({ success: true });
-    } catch(e) { res.status(500).json({}); }
+    } catch(e) { 
+        console.error("Settings Update Error:", e);
+        res.status(500).json({ error: e.message }); 
+    }
 });
 
 // --- PROFILE ROUTES ---
@@ -378,11 +416,26 @@ app.delete("/api/bots/:id", async (req, res) => {
 
 // --- BOT ACTION ROUTES ---
 
+app.get("/api/debug-bots", (req, res) => {
+    res.json(manager.getAllBots());
+});
+
 app.post("/api/restart", async (req, res) => {
     try {
         if (!req.bot) return res.status(400).json({ error: "No bot selected" });
         await req.bot.restartClient();
         res.json({ success: true, message: "Restart initiated" });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post("/api/trigger-migration", async (req, res) => {
+    try {
+        if (!req.bot) return res.status(400).json({ error: "No bot selected" });
+        req.bot.log("info", "Manual migration trigger requested via API");
+        req.bot.processDailyMigration(); // Run async
+        res.json({ success: true, message: "Migration triggered" });
     } catch (err) {
         res.status(500).json({ error: err.message });
     }

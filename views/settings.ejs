@@ -74,37 +74,96 @@
             </div>
         </div>
 
-        <!-- Configuration -->
-        <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl p-6 shadow-sm">
+        <!-- Member Migration Configuration -->
+        <div class="bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-xl p-6 shadow-sm md:col-span-2">
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
                 <i class="ri-settings-3-line text-primary"></i> <span><%= t('advanced_config') %></span>
             </h3>
             
-            <div class="space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('migration_schedule') %></label>
-                    <select id="migration_preset" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none mb-2">
-                        <option value="0 */1 * * *"><%= t('every_hour') %></option>
-                        <option value="0 */6 * * *"><%= t('every_6_hours') %></option>
-                        <option value="0 */12 * * *"><%= t('every_12_hours') %></option>
-                        <option value="0 0 * * *"><%= t('daily_midnight') %></option>
-                        <option value="custom"><%= t('custom_schedule') %></option>
-                    </select>
-                    <input type="text" id="migration_schedule" class="w-full bg-gray-50 dark:bg-dark-bg border border-amber-300 dark:border-amber-600 rounded-lg px-3 py-2 text-sm outline-none font-mono hidden" value="<%= settings.migration_schedule %>">
+            <div class="space-y-6">
+                <!-- Dual Bot Configuration -->
+                <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4 bg-gray-50 dark:bg-dark-bg">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-900 dark:text-white"><%= t('dual_bot_mode') || 'Use Separate Bot for Reading' %></label>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('dual_bot_desc') || 'Use one bot to read members and another to add them' %></p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="enable_separate_read_bot" class="sr-only peer" <%= settings.enable_separate_read_bot ? 'checked' : '' %>>
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                        </label>
+                    </div>
+                    
+                    <div id="dual-bot-config" class="grid grid-cols-1 md:grid-cols-2 gap-4 <%= settings.enable_separate_read_bot ? '' : 'opacity-50 pointer-events-none' %>">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('reading_bot') || 'Reading Bot' %></label>
+                            <select id="reading_bot_id" class="w-full bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none">
+                                <option value=""><%= t('select_bot') || 'Select Bot' %></option>
+                            </select>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('reading_bot_desc') || 'Bot that reads members from source groups' %></p>
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('adding_bot') || 'Adding Bot' %></label>
+                            <select id="adding_bot_id" class="w-full bg-white dark:bg-dark-card border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none">
+                                <option value=""><%= t('select_bot') || 'Select Bot' %></option>
+                            </select>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('adding_bot_desc') || 'Bot that adds members to target group' %></p>
+                        </div>
+                    </div>
                 </div>
 
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('max_daily') %></label>
-                    <input type="number" id="max_daily_additions" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" value="<%= settings.max_daily_additions %>">
-                    <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-1">
-                        <i class="ri-info-i"></i> <%= t('migration_equal_dist_desc') %>
-                    </p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('migration_schedule') %></label>
+                        <select id="migration_preset" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none mb-2">
+                            <option value="0 */1 * * *"><%= t('every_hour') %></option>
+                            <option value="0 */6 * * *"><%= t('every_6_hours') %></option>
+                            <option value="0 */12 * * *"><%= t('every_12_hours') %></option>
+                            <option value="0 0 * * *"><%= t('daily_midnight') %></option>
+                            <option value="custom"><%= t('custom_schedule') %></option>
+                        </select>
+                        <input type="text" id="migration_schedule" class="w-full bg-gray-50 dark:bg-dark-bg border border-amber-300 dark:border-amber-600 rounded-lg px-3 py-2 text-sm outline-none font-mono hidden" value="<%= settings.migration_schedule %>">
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('max_daily') %></label>
+                        <input type="number" id="max_daily_additions" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" value="<%= settings.max_daily_additions %>">
+                        <p class="text-[10px] text-amber-600 dark:text-amber-400 mt-1">
+                            <i class="ri-info-i"></i> <%= t('migration_equal_dist_desc') %>
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('ignore_first_n') %></label>
+                        <input type="number" id="ignore_first_n" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" value="<%= settings.ignore_first_n || 0 %>">
+                        <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('ignore_first_n_desc') %></p>
+                    </div>
                 </div>
 
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"><%= t('ignore_first_n') %></label>
-                    <input type="number" id="ignore_first_n" class="w-full bg-gray-50 dark:bg-dark-bg border border-gray-300 dark:border-gray-600 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-primary outline-none" value="<%= settings.ignore_first_n || 0 %>">
-                    <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('ignore_first_n_desc') %></p>
+                <!-- Additional Migration Options -->
+                <div class="border-t border-gray-200 dark:border-gray-700 pt-4 space-y-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"><%= t('auto_exclude_failed') || 'Auto-exclude Failed Members' %></label>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('auto_exclude_desc') || 'Automatically exclude members who fail to be added' %></p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="auto_exclude_failed" class="sr-only peer" <%= settings.auto_exclude_failed ? 'checked' : '' %>>
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+                        </label>
+                    </div>
+
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300"><%= t('track_migration_history') || 'Track Migration History' %></label>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1"><%= t('track_history_desc') || 'Keep detailed records of all member additions' %></p>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="track_migration_history" class="sr-only peer" <%= settings.track_migration_history !== false ? 'checked' : '' %>>
+                            <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-green-600"></div>
+                        </label>
+                    </div>
                 </div>
             </div>
         </div>
@@ -149,6 +208,8 @@
     const mInput = document.getElementById('migration_schedule');
     const bPreset = document.getElementById('backup_preset');
     const bInput = document.getElementById('backup_schedule');
+    const dualBotToggle = document.getElementById('enable_separate_read_bot');
+    const dualBotConfig = document.getElementById('dual-bot-config');
 
     function initPreset(preset, input) {
         const val = input.value;
@@ -166,6 +227,44 @@
     initPreset(bPreset, bInput);
 
     document.getElementById('timezone').value = "<%= settings.timezone %>" || "UTC";
+
+    // Dual bot mode toggle
+    dualBotToggle.addEventListener('change', (e) => {
+        if(e.target.checked) {
+            dualBotConfig.classList.remove('opacity-50', 'pointer-events-none');
+        } else {
+            dualBotConfig.classList.add('opacity-50', 'pointer-events-none');
+        }
+    });
+
+    // Fetch and populate bot lists
+    async function populateBotDropdowns() {
+        try {
+            const res = await fetch('/api/bots');
+            const bots = await res.json();
+            
+            const readingSelect = document.getElementById('reading_bot_id');
+            const addingSelect = document.getElementById('adding_bot_id');
+            
+            bots.forEach(bot => {
+                const option1 = document.createElement('option');
+                option1.value = bot.id;
+                option1.textContent = `${bot.name} (${bot.platform})`;
+                if("<%= settings.reading_bot_id %>" === bot.id) option1.selected = true;
+                readingSelect.appendChild(option1);
+                
+                const option2 = document.createElement('option');
+                option2.value = bot.id;
+                option2.textContent = `${bot.name} (${bot.platform})`;
+                if("<%= settings.adding_bot_id %>" === bot.id) option2.selected = true;
+                addingSelect.appendChild(option2);
+            });
+        } catch(e) {
+            console.error('Failed to load bots:', e);
+        }
+    }
+
+    populateBotDropdowns();
 
     document.getElementById('trigger-backup-btn').addEventListener('click', async function() {
         this.textContent = t('backup_starting');
@@ -193,7 +292,12 @@
             max_daily_additions: parseInt(document.getElementById('max_daily_additions').value),
             ignore_first_n: parseInt(document.getElementById('ignore_first_n').value) || 0,
             backup_schedule: bInput.value,
-            backup_number: document.getElementById('backup_number').value
+            backup_number: document.getElementById('backup_number').value,
+            enable_separate_read_bot: document.getElementById('enable_separate_read_bot').checked,
+            reading_bot_id: document.getElementById('reading_bot_id').value,
+            adding_bot_id: document.getElementById('adding_bot_id').value,
+            auto_exclude_failed: document.getElementById('auto_exclude_failed').checked,
+            track_migration_history: document.getElementById('track_migration_history').checked
         };
 
         try {

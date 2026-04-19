@@ -90,6 +90,10 @@ class BotManager {
         return this.bots.get(id);
     }
 
+    getBotByName(name) {
+        return Array.from(this.bots.values()).find(b => b.name === name);
+    }
+
     // Filter bots by User
     getUserBots(userId) {
         return Array.from(this.bots.values())
