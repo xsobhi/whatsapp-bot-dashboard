@@ -20,6 +20,7 @@ const BotSchema = new Schema({
         target_group: { type: String, default: "" },
         refresh_groups: { type: String, default: "" }
     },
+    config: { type: Map, of: String, default: {} },
     createdAt: { type: Date, default: Date.now }
 });
 

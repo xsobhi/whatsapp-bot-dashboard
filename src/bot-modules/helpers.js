@@ -11,13 +11,13 @@ async function getSettings(bot) {
         const botDoc = await Bot.findOne({ platformId: bot.id });
         const botConfig = {};
         if (botDoc && botDoc.config) {
-            for (let [key, value] of botDoc.config) {
+            botDoc.config.forEach((value, key) => {
                 // Convert string values back to appropriate types if needed
                 if (value === "true") botConfig[key] = true;
                 else if (value === "false") botConfig[key] = false;
                 else if (!isNaN(value) && value.trim() !== "") botConfig[key] = Number(value);
                 else botConfig[key] = value;
-            }
+            });
         }
 
         return { ...userSettings, ...botConfig };

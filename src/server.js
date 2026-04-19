@@ -247,7 +247,7 @@ app.get("/settings", async (req, res) => {
         
         if (req.bot) {
             const botSettings = await req.bot.getSettings();
-            settings = { ...settings, ...botSettings };
+            settings = { ...settings, ...botSettings, botId: req.bot.id };
         }
         
         res.render("settings", { page: "settings", title: "Settings", settings });

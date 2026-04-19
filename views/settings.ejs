@@ -301,7 +301,14 @@
         };
 
         try {
-            const res = await fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+            const res = await fetch('/api/settings', { 
+                method: 'POST', 
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'x-bot-id': '<%= settings.botId || "" %>' 
+                }, 
+                body: JSON.stringify(data) 
+            });
             if (res.ok) {
                 btn.classList.replace('bg-primary', 'bg-green-600');
                 btn.innerHTML = '<i class="ri-check-line"></i> ' + t('saved');
