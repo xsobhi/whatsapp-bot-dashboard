@@ -77,7 +77,10 @@ class BotInstance {
             };
             this.client = new Client({
                 authStrategy: new LocalAuth({ clientId: this.id, dataPath: "bots_auth" }),
-                puppeteer: puppeteerConfig,
+                puppeteer: {
+                    ...puppeteerConfig,
+                    protocolTimeout: 60000, // 60 seconds
+                },
             });
             this.setupEvents();
             this.client.initialize().catch(err => {
