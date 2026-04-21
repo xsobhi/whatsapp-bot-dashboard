@@ -63,7 +63,7 @@ class BotInstance {
                 authStrategy: new LocalAuth({ clientId: this.id, dataPath: "bots_auth" }),
                 puppeteer: {
                     ...puppeteerConfig,
-                    protocolTimeout: 60000, // 60 seconds
+                    protocolTimeout: 90000, // 90 seconds
                 },
             });
             this.setupEvents();

@@ -127,6 +127,8 @@ async function processDailyMigration(bot) {
             }
         }
 
+        bot.log("info", `Migration: Found ${addingChats.length} chats on Adding Bot, ${readingChats.length} chats on Reading Bot`);
+
         // Get Candidates from source groups (searching BOTH bots)
         let candidatesFromSelf = [];
         let candidatesFromReadingBot = [];
@@ -138,42 +140,54 @@ async function processDailyMigration(bot) {
             // Check self (adding bot)
             let selfGroup = addingChats.find(c => c.isGroup && c.name === name);
             if (selfGroup) {
+                bot.log("info", `Migration: Source group "${name}" FOUND on adding bot (${addingBot.name})`);
                 if (!selfGroup.participants || selfGroup.participants.length === 0) {
                     try { selfGroup = await addingBot.client.getChatById(selfGroup.id._serialized); } catch (e) {}
                 }
                 if (selfGroup.participants && selfGroup.participants.length > 0) {
                     const participants = selfGroup.participants.slice(ignoreFirstN);
+                    let count = 0;
                     participants.forEach(p => { 
                         if (!p.isAdmin && !p.isSuperAdmin) {
                             const id = p.id._serialized;
                             if (!candidateSourceInfo.has(id)) {
                                 candidatesFromSelf.push(id);
                                 candidateSourceInfo.set(id, { botName: addingBot.name, groupName: name });
+                                count++;
                             }
                         }
                     });
+                    bot.log("info", `Migration: Gathered ${count} potential candidates from "${name}" (Adding Bot)`);
                 }
+            } else {
+                bot.log("info", `Migration: Source group "${name}" not in adding bot's list.`);
             }
 
             // Check separate reading bot if applicable
             if (readingBot.id !== addingBot.id) {
                 let otherGroup = readingChats.find(c => c.isGroup && c.name === name);
                 if (otherGroup) {
+                    bot.log("info", `Migration: Source group "${name}" FOUND on reading bot (${readingBot.name})`);
                     if (!otherGroup.participants || otherGroup.participants.length === 0) {
                         try { otherGroup = await readingBot.client.getChatById(otherGroup.id._serialized); } catch (e) {}
                     }
                     if (otherGroup.participants && otherGroup.participants.length > 0) {
                         const participants = otherGroup.participants.slice(ignoreFirstN);
+                        let count = 0;
                         participants.forEach(p => { 
                             if (!p.isAdmin && !p.isSuperAdmin) {
                                 const id = p.id._serialized;
                                 if (!candidateSourceInfo.has(id)) {
                                     candidatesFromReadingBot.push(id);
                                     candidateSourceInfo.set(id, { botName: readingBot.name, groupName: name });
+                                    count++;
                                 }
                             }
                         });
+                        bot.log("info", `Migration: Gathered ${count} potential candidates from "${name}" (Reading Bot)`);
                     }
+                } else {
+                    bot.log("info", `Migration: Source group "${name}" NOT FOUND on reading bot (${readingBot.name})`);
                 }
             }
         }
