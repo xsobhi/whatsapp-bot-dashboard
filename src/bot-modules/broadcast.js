@@ -64,6 +64,7 @@ async function setupBroadcastCron(bot) {
 }
 
 async function broadcastToGroups(bot, groupNamesArray, content) {
+    const utils = require("../utils");
     try {
         if (!bot.client) {
             bot.log("warn", "Broadcast skipped: Client not initialized");
@@ -79,6 +80,8 @@ async function broadcastToGroups(bot, groupNamesArray, content) {
             } else {
                 bot.log("warn", `Group not found for broadcast: ${targetName}`);
             }
+            // Add a small delay between each group to let the browser breathe
+            await utils.delay(2000); 
         }
     } catch (error) { 
         bot.log("error", "Broadcast Error: " + error.message); 

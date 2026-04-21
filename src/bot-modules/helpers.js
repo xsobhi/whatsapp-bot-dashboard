@@ -102,66 +102,80 @@ async function getChatsSafe(bot) {
         throw new Error(`Bot is not ready (status: ${bot.status})`);
     }
 
-    const maxRetries = 3;
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-        try {
-            if (!bot) {
-                console.error("getChatsSafe: bot instance is undefined!");
-                throw new Error("Bot instance is undefined");
-            }
+    // Locking mechanism: if another request is already fetching, wait for it
+    const maxWaitLock = 60; // 60 seconds wait for lock
+    let waited = 0;
+    while (bot.isGettingChats && waited < maxWaitLock) {
+        await utils.delay(1000);
+        waited++;
+    }
+    
+    bot.isGettingChats = true;
 
-            if (!bot.client) {
-                bot.log("warn", `getChatsSafe: Client is not initialized (attempt ${attempt}/${maxRetries})`);
-                console.log("DEBUG BOT OBJECT:", { id: bot.id, name: bot.name, hasClient: !!bot.client, clientType: typeof bot.client });
-                throw new Error("Client is not initialized");
-            }
-            
-            // Absolute check for client existence before calling method
-            const client = bot.client;
-            if (!client) {
-                throw new Error("Client became undefined unexpectedly");
-            }
-
-            if (!client.pupPage) {
-                bot.log("warn", `getChatsSafe: Puppeteer is not ready (attempt ${attempt}/${maxRetries})`);
-                throw new Error("Puppeteer is not ready");
-            }
-            
-            // Wait for WWebJS to be injected if needed
+    try {
+        const maxRetries = 3;
+        for (let attempt = 1; attempt <= maxRetries; attempt++) {
             try {
-                await client.pupPage.waitForFunction(() => window.WWebJS !== undefined, { timeout: 10000 }); // Increased timeout
-            } catch (e) {
-                bot.log("warn", `getChatsSafe: WWebJS not found in page after 10s (attempt ${attempt}/${maxRetries})`);
-                throw new Error("WWebJS is not defined in the browser context");
-            }
+                if (!bot) {
+                    console.error("getChatsSafe: bot instance is undefined!");
+                    throw new Error("Bot instance is undefined");
+                }
 
-            bot.log("info", `getChatsSafe: Calling client.getChats() (attempt ${attempt}/${maxRetries}) - Client State: ${client.pupPage ? 'PupReady' : 'PupNull'}`);
-            try {
-                return await client.getChats();
-            } catch (innerErr) {
-                bot.log("error", `getChatsSafe: client.getChats() THREW: ${innerErr.message}`);
-                throw innerErr;
-            }
-        } catch (err) {
-            bot.log("warn", `getChatsSafe error (attempt ${attempt}/${maxRetries}): ${err.message}`);
-            
-            // Detect browser-side crashes, timeouts, or injection failures (WWebJS undefined)
-            const isCriticalBrowserError = err.message && (
-                err.message.includes("detached") || 
-                err.message.includes("closed") || 
-                err.message.includes("timeout")
-            );
+                if (!bot.client) {
+                    bot.log("warn", `getChatsSafe: Client is not initialized (attempt ${attempt}/${maxRetries})`);
+                    console.log("DEBUG BOT OBJECT:", { id: bot.id, name: bot.name, hasClient: !!bot.client, clientType: typeof bot.client });
+                    throw new Error("Client is not initialized");
+                }
+                
+                // Absolute check for client existence before calling method
+                const client = bot.client;
+                if (!client) {
+                    throw new Error("Client became undefined unexpectedly");
+                }
 
-            // If WWebJS is missing, we try to wait/retry before a full restart
-            if (isCriticalBrowserError) {
-                bot.log("warn", `getChatsSafe: Detected critical browser issue, restarting client...`);
-                bot.restartClient();
-                throw new Error("Puppeteer critical failure: " + err.message);
+                if (!client.pupPage) {
+                    bot.log("warn", `getChatsSafe: Puppeteer is not ready (attempt ${attempt}/${maxRetries})`);
+                    throw new Error("Puppeteer is not ready");
+                }
+                
+                // Wait for WWebJS to be injected if needed
+                try {
+                    await client.pupPage.waitForFunction(() => window.WWebJS !== undefined, { timeout: 15000 }); // Increased timeout
+                } catch (e) {
+                    bot.log("warn", `getChatsSafe: WWebJS not found in page after 15s (attempt ${attempt}/${maxRetries})`);
+                    throw new Error("WWebJS is not defined in the browser context");
+                }
+
+                bot.log("info", `getChatsSafe: Calling client.getChats() (attempt ${attempt}/${maxRetries}) - Client State: ${client.pupPage ? 'PupReady' : 'PupNull'}`);
+                try {
+                    return await client.getChats();
+                } catch (innerErr) {
+                    bot.log("error", `getChatsSafe: client.getChats() THREW: ${innerErr.message}`);
+                    throw innerErr;
+                }
+            } catch (err) {
+                bot.log("warn", `getChatsSafe error (attempt ${attempt}/${maxRetries}): ${err.message}`);
+                
+                // Detect browser-side crashes, timeouts, or injection failures (WWebJS undefined)
+                const isCriticalBrowserError = err.message && (
+                    err.message.includes("detached") || 
+                    err.message.includes("closed") || 
+                    err.message.includes("timeout")
+                );
+
+                // If WWebJS is missing, we try to wait/retry before a full restart
+                if (isCriticalBrowserError) {
+                    bot.log("warn", `getChatsSafe: Detected critical browser issue, restarting client...`);
+                    bot.restartClient();
+                    throw new Error("Puppeteer critical failure: " + err.message);
+                }
+                
+                if (attempt === maxRetries) throw err;
+                await utils.delay(5000); // Increased delay between retries
             }
-            
-            if (attempt === maxRetries) throw err;
-            await utils.delay(5000); // Increased delay between retries
         }
+    } finally {
+        bot.isGettingChats = false; // Always release the lock
     }
 }
 

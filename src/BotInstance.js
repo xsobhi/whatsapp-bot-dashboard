@@ -29,6 +29,7 @@ class BotInstance {
         this.status = "disconnected";
         this.isRestarting = false;
         this.restartCount = 0;
+        this.isGettingChats = false; // Lock mechanism
         this.contactCache = new Map();
         
         // Cron tasks
@@ -63,7 +64,7 @@ class BotInstance {
                 authStrategy: new LocalAuth({ clientId: this.id, dataPath: "bots_auth" }),
                 puppeteer: {
                     ...puppeteerConfig,
-                    protocolTimeout: 90000, // 90 seconds
+                    protocolTimeout: 180000, // 180 seconds
                 },
             });
             this.setupEvents();
