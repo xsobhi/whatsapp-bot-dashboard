@@ -128,79 +128,103 @@ async function processDailyMigration(bot) {
         }
 
         // Get Candidates from source groups (searching BOTH bots)
-        let candidates = new Set();
-        const allAvailableChats = [...addingChats];
-        // Add unique chats from reading bot
-        readingChats.forEach(rc => {
-            if (!allAvailableChats.find(ac => ac.id._serialized === rc.id._serialized)) {
-                allAvailableChats.push(rc);
-            }
-        });
+        let candidatesFromSelf = [];
+        let candidatesFromReadingBot = [];
+        
+        // Use maps to store source info: id -> { botName, groupName }
+        let candidateSourceInfo = new Map();
 
         for (const name of sourceNames) {
-            // Find group in the combined list
-            let group = allAvailableChats.find(c => c.isGroup && c.name === name);
-            
-            if (group) {
-                // We need participants. If not there, try to fetch from the bot that owns this group
-                if (!group.participants || group.participants.length === 0) {
-                    try {
-                        const ownerBot = readingChats.find(rc => rc.id._serialized === group.id._serialized) ? readingBot : addingBot;
-                        group = await ownerBot.client.getChatById(group.id._serialized);
-                    } catch (e) {
-                        bot.log("warn", `Migration: Could not fetch participants for source group "${name}": ${e.message}`);
+            // Check self (adding bot)
+            let selfGroup = addingChats.find(c => c.isGroup && c.name === name);
+            if (selfGroup) {
+                if (!selfGroup.participants || selfGroup.participants.length === 0) {
+                    try { selfGroup = await addingBot.client.getChatById(selfGroup.id._serialized); } catch (e) {}
+                }
+                if (selfGroup.participants && selfGroup.participants.length > 0) {
+                    const participants = selfGroup.participants.slice(ignoreFirstN);
+                    participants.forEach(p => { 
+                        if (!p.isAdmin && !p.isSuperAdmin) {
+                            const id = p.id._serialized;
+                            if (!candidateSourceInfo.has(id)) {
+                                candidatesFromSelf.push(id);
+                                candidateSourceInfo.set(id, { botName: addingBot.name, groupName: name });
+                            }
+                        }
+                    });
+                }
+            }
+
+            // Check separate reading bot if applicable
+            if (readingBot.id !== addingBot.id) {
+                let otherGroup = readingChats.find(c => c.isGroup && c.name === name);
+                if (otherGroup) {
+                    if (!otherGroup.participants || otherGroup.participants.length === 0) {
+                        try { otherGroup = await readingBot.client.getChatById(otherGroup.id._serialized); } catch (e) {}
+                    }
+                    if (otherGroup.participants && otherGroup.participants.length > 0) {
+                        const participants = otherGroup.participants.slice(ignoreFirstN);
+                        participants.forEach(p => { 
+                            if (!p.isAdmin && !p.isSuperAdmin) {
+                                const id = p.id._serialized;
+                                if (!candidateSourceInfo.has(id)) {
+                                    candidatesFromReadingBot.push(id);
+                                    candidateSourceInfo.set(id, { botName: readingBot.name, groupName: name });
+                                }
+                            }
+                        });
                     }
                 }
-
-                if (group.participants && group.participants.length > 0) {
-                    // Ignore first N members
-                    const participants = group.participants.slice(ignoreFirstN);
-                    participants.forEach(p => { 
-                        if (!p.isAdmin && !p.isSuperAdmin) candidates.add(p.id._serialized); 
-                    });
-                    bot.log("info", `Migration: Found ${participants.length} candidates in source group "${name}"`);
-                } else {
-                    bot.log("warn", `Migration: Group "${name}" has no participants loaded.`);
-                }
-            } else {
-                bot.log("warn", `Migration: Source group "${name}" not found.`);
             }
-        }
-
-        if (candidates.size === 0) {
-            bot.log("info", "Migration: No candidates found in source groups.");
-            return;
         }
 
         const targetMemberIds = new Set((targetGroup.participants || []).map(p => p.id._serialized));
-        const finalIds = Array.from(candidates).filter(id => {
+        
+        const filterEligible = (ids) => ids.filter(id => {
             const num = id.replace("@c.us", "");
-            // Palestinian/Israeli numbers as per original logic
             const isCorrectRegion = (num.startsWith("970") || num.startsWith("972"));
             return isCorrectRegion && !state.processedIds.includes(id) && !targetMemberIds.has(id) && !excludedNumbers.has(num);
         });
 
-        if (finalIds.length === 0) {
-            bot.log("info", `Migration: No new eligible members found (Total candidates: ${candidates.size}).`);
+        let eligibleFromSelf = filterEligible(candidatesFromSelf);
+        let eligibleFromReadingBot = filterEligible(candidatesFromReadingBot);
+
+        if (eligibleFromSelf.length === 0 && eligibleFromReadingBot.length === 0) {
+            bot.log("info", "Migration: No eligible candidates found in any source groups.");
             return;
         }
 
-        bot.log("info", `Migration: Processing batch of ${maxBatchSize} (Remaining runs today: ${remainingRuns}, Daily progress: ${state.dailyCount}/${maxDaily}, Eligible: ${finalIds.length})`);
+        bot.log("info", `Migration: Eligible members found - Self: ${eligibleFromSelf.length}, Reading Bot (${readingBot.name}): ${eligibleFromReadingBot.length}`);
+
+        // Implement 50/50 Strategy
+        let finalIds = [];
+        let selfIdx = 0, readIdx = 0;
+        
+        while (finalIds.length < maxBatchSize && (selfIdx < eligibleFromSelf.length || readIdx < eligibleFromReadingBot.length)) {
+            // Try to take from reading bot first to respect the 50/50 priority
+            if (readIdx < eligibleFromReadingBot.length && finalIds.length < maxBatchSize) {
+                finalIds.push(eligibleFromReadingBot[readIdx++]);
+            }
+            if (selfIdx < eligibleFromSelf.length && finalIds.length < maxBatchSize) {
+                finalIds.push(eligibleFromSelf[selfIdx++]);
+            }
+        }
+
+        bot.log("info", `Migration: Processing batch of ${finalIds.length} using 50/50 strategy.`);
 
         let added = 0;
-        for (let i = 0; i < finalIds.length && added < maxBatchSize; i++) {
-            const id = finalIds[i];
+        for (const id of finalIds) {
             try {
+                const source = candidateSourceInfo.get(id);
                 const name = await bot.getContactSafe(id);
                 
-                // Check if name contains excluded keywords
                 if (bot.hasExcludedKeyword(name, excludedKeywords)) {
                     bot.log("info", `⏭️ Skipped: ${name} (contains excluded keyword)`);
                     state.processedIds.push(id);
-                    await state.save();
                     continue;
                 }
                 
+                bot.log("info", `[Source] From "${source.botName}" group "${source.groupName}"`);
                 bot.log("info", `Adding: ${name} (${id.split('@')[0]})`);
                 bot.log("info", `[Action] Bot "${addingBot.name}" is sending the ADD command to WhatsApp...`);
                 
