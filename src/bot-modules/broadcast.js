@@ -31,24 +31,28 @@ async function setupBroadcastCron(bot) {
         scheduleEntries.forEach((schedule) => {
             schedule.cron.forEach((time) => {
                 const task = cron.schedule(time, async () => {
-                    // Re-check enablement at runtime
-                    const currentSettings = await bot.getSettings();
-                    if (!(currentSettings.enable_broadcasts ?? config.ENABLE_BROADCASTS)) return;
+                    try {
+                        // Re-check enablement at runtime
+                        const currentSettings = await bot.getSettings();
+                        if (!(currentSettings.enable_broadcasts ?? config.ENABLE_BROADCASTS)) return;
 
-                    if (schedule.group === "*") {
-                        const chats = await bot.getChatsSafe();
-                        const allGroupsList = chats
-                            .filter(chat => chat.isGroup)
-                            .map(chat => chat.name)
-                            .filter(Boolean);
+                        if (schedule.group === "*") {
+                            const chats = await bot.getChatsSafe();
+                            const allGroupsList = chats
+                                .filter(chat => chat.isGroup)
+                                .map(chat => chat.name)
+                                .filter(Boolean);
 
-                        if (allGroupsList.length > 0) {
-                            await bot.broadcastToGroups(allGroupsList, schedule.message);
+                            if (allGroupsList.length > 0) {
+                                await bot.broadcastToGroups(allGroupsList, schedule.message);
+                            }
+                            return;
                         }
-                        return;
-                    }
 
-                    await bot.broadcastToGroups([schedule.group], schedule.message);
+                        await bot.broadcastToGroups([schedule.group], schedule.message);
+                    } catch (e) {
+                        bot.log("error", `Broadcast Task Execution Error: ${e.message}`);
+                    }
                 }, { scheduled: true, timezone: settings.timezone || config.TIMEZONE });
                 bot.broadcastTasks.push(task);
             });

@@ -43,6 +43,8 @@ class BotManager {
                         await botData.save();
                     }
                     this.loadBot(botData);
+                    // Add small delay between bots to prevent resource spike (Chromium)
+                    await new Promise(r => setTimeout(r, 10000));
                 }
             }
         } catch (e) {

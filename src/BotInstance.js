@@ -55,24 +55,8 @@ class BotInstance {
                     "--no-sandbox",
                     "--disable-setuid-sandbox",
                     "--disable-dev-shm-usage",
-                    "--disable-gpu",
-                    "--disable-software-rasterizer",
-                    "--disable-accelerated-2d-canvas",
-                    "--disable-extensions",
-                    "--disable-default-apps",
-                    "--disable-component-extensions-with-background-pages",
-                    "--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints,PaintHolding,TranslateUI",
                     "--no-first-run",
-                    "--no-default-browser-check",
-                    "--no-zygote",
-                    "--disable-background-networking",
-                    "--disable-breakpad",
-                    "--disable-client-side-phishing-detection",
-                    "--disable-popup-blocking",
-                    "--disable-prompt-on-repost",
-                    "--disable-sync",
-                    "--enable-automation",
-                    "--disable-seccomp-filter-sandbox"
+                    "--no-zygote"
                 ],
             };
             this.client = new Client({
