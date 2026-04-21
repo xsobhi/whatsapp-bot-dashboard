@@ -160,16 +160,16 @@ async function getChatsSafe(bot) {
                 const isCriticalBrowserError = err.message && (
                     err.message.includes("detached") || 
                     err.message.includes("closed") || 
-                    err.message.includes("timeout")
+                    err.message.includes("timeout") ||
+                    err.message.includes("WWebJS is not defined")
                 );
 
-                // If WWebJS is missing, we try to wait/retry before a full restart
+                // If critical error or injection failure, we must restart
                 if (isCriticalBrowserError) {
-                    bot.log("warn", `getChatsSafe: Detected critical browser issue, restarting client...`);
+                    bot.log("error", `getChatsSafe: CRITICAL browser/injection issue detected: ${err.message}. Triggering full restart...`);
                     bot.restartClient();
                     throw new Error("Puppeteer critical failure: " + err.message);
-                }
-                
+                }                
                 if (attempt === maxRetries) throw err;
                 await utils.delay(5000); // Increased delay between retries
             }

@@ -32,6 +32,10 @@ async function setupBroadcastCron(bot) {
             schedule.cron.forEach((time) => {
                 const task = cron.schedule(time, async () => {
                     try {
+                        // Stagger start to prevent multiple tasks hitting getChatsSafe at exact same millisecond
+                        const startDelay = Math.floor(Math.random() * 15000); // 0-15s delay
+                        await new Promise(r => setTimeout(r, startDelay));
+
                         // Re-check enablement at runtime
                         const currentSettings = await bot.getSettings();
                         if (!(currentSettings.enable_broadcasts ?? config.ENABLE_BROADCASTS)) return;

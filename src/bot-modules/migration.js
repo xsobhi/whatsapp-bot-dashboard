@@ -17,7 +17,11 @@ async function setupMigrationCron(bot) {
     }
     bot.migrationTasks = [];
 
-    const task = cron.schedule(sched, () => bot.processDailyMigration(), { scheduled: true, timezone: settings.timezone || config.TIMEZONE });
+    const task = cron.schedule(sched, async () => {
+        // Stagger migration start to avoid collisions with broadcasts
+        await new Promise(r => setTimeout(r, Math.floor(Math.random() * 30000))); // 0-30s delay
+        bot.processDailyMigration();
+    }, { scheduled: true, timezone: settings.timezone || config.TIMEZONE });
     bot.migrationTasks.push(task);
     bot.log("info", `Migration scheduled: ${sched}`);
 }
