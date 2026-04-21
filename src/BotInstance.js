@@ -45,14 +45,24 @@ class BotInstance {
         this.initializeClient();
     }
 
-    initializeClient() {
+    async initializeClient() {
         if (this.isRestarting) return;
         try {
             this.cleanupBrowserSession();
+            
+            const settings = await this.getSettings();
+            const browserType = settings.browser_type || config.BROWSER_TYPE || "chromium";
+            const isFirefox = browserType === "firefox";
+            
+            this.log("info", `Launching browser: ${browserType}...`);
+
             const puppeteerConfig = {
-                executablePath: '/usr/bin/chromium',
+                product: browserType,
+                executablePath: isFirefox ? '/usr/bin/firefox' : '/usr/bin/chromium',
                 headless: config.IS_HEADLESS,
-                args: [
+                args: isFirefox ? [
+                    "--no-sandbox"
+                ] : [
                     "--no-sandbox",
                     "--disable-setuid-sandbox",
                     "--disable-dev-shm-usage",

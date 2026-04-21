@@ -276,7 +276,7 @@ app.post("/api/settings", async (req, res) => {
                 if (botDoc) {
                     // Update bot-specific config
                     // We only save fields that should be bot-specific
-                    const botSpecificFields = ['enable_broadcasts', 'enable_member_migration', 'enable_dm_refresh'];
+                    const botSpecificFields = ['enable_broadcasts', 'enable_member_migration', 'enable_dm_refresh', 'browser_type'];
                     if (!botDoc.config) botDoc.config = new Map();
                     
                     for (const field of botSpecificFields) {
