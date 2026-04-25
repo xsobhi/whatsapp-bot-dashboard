@@ -97,7 +97,13 @@ class BotInstance {
                     "--no-zygote",
                     "--disable-extensions",
                     "--disable-component-extensions-with-background-pages",
-                    "--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints,PaintHolding,TranslateUI"
+                    "--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints,PaintHolding,TranslateUI",
+                    "--js-flags=\"--max-old-space-size=512\"",
+                    "--memory-pressure-thresholds=1",
+                    "--disable-canvas-aa",
+                    "--disable-2d-canvas-clip-aa",
+                    "--disable-gl-drawing-for-tests",
+                    "--disable-dev-shm-usage"
                 ],
             };
             this.client = new Client({
@@ -108,7 +114,7 @@ class BotInstance {
                 },
                 webVersionCache: {
                     type: "remote",
-                    remotePath: "https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.3000.1018596694-alpha.html",
+                    remotePath: "https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.2412.54.html",
                 },
             });
             this.setupEvents();
@@ -119,7 +125,7 @@ class BotInstance {
                     this.log("warn", "Stuck in authenticated state for too long. Restarting...");
                     this.restartClient();
                 }
-            }, 300000); // Increased to 5 minutes for heavy sessions
+            }, 300000); // 5 minutes
 
             this.client.initialize().catch(err => {
                 this.log("error", "Client Init Error: " + err.message);
@@ -143,7 +149,7 @@ class BotInstance {
         this.lastQrCode = null;
         const retryCount = (this.restartCount || 0) + 1;
         this.restartCount = retryCount;
-        let delay = Math.min(5000 * Math.pow(1.5, Math.max(0, retryCount - 1)), 120000);
+        let delay = Math.min(10000 * Math.pow(1.5, Math.max(0, retryCount - 1)), 120000);
         this.log("info", `Scheduling restart in ${delay}ms (attempt ${retryCount})`);
         setTimeout(() => { this.isRestarting = false; this.initializeClient(); }, delay);
     }
