@@ -119,7 +119,7 @@ class BotInstance {
                     this.log("warn", "Stuck in authenticated state for too long. Restarting...");
                     this.restartClient();
                 }
-            }, 120000); // 2 minutes
+            }, 300000); // Increased to 5 minutes for heavy sessions
 
             this.client.initialize().catch(err => {
                 this.log("error", "Client Init Error: " + err.message);
