@@ -2646,7 +2646,8 @@ websocket@^1.0.34:
 
 "whatsapp-web.js@github:timothydillan/whatsapp-web.js#fix/duplicate-events-and-bindings":
   version "1.34.3"
-  resolved "git+ssh://git@github.com/timothydillan/whatsapp-web.js.git#d6dfff2a7280c2667f538d961df3b640bb2b90c4"
+  resolved "git+ssh://git@github.com/timothydillan/whatsapp-web.js.git"
+  integrity sha512-L75mfY7L3tuugYhifn39LM6lcf4UGOjV/rOvANeAkxNvybV7f6cPJL0Io56X7oEJe0IbmFMNiD1kAL/sVXMOow==
   dependencies:
     "@pedroslopez/moduleraid" "^5.0.2"
     fluent-ffmpeg "2.1.3"

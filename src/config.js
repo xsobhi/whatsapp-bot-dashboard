@@ -25,7 +25,7 @@ module.exports = {
   // App Config
   PORT: Number(process.env.PORT || 3021),
   IS_HEADLESS: settings.is_headless ?? true,
-  BROWSER_TYPE: settings.browser_type || "chromium", 
+  BROWSER_TYPE: settings.browser_type || "chrome", 
   TIMEZONE: settings.timezone || "Asia/Jerusalem",
   
   // Migration Config (Mutable)

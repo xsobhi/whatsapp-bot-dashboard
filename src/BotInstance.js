@@ -57,11 +57,31 @@ class BotInstance {
             
             if (isFirefox) process.env.MOZ_HEADLESS = '1';
             
-            this.log("info", `Launching browser: ${browserType}...`);
+            const chromePaths = [
+                '/usr/bin/google-chrome-stable',
+                '/usr/bin/google-chrome',
+                '/usr/bin/chromium-browser',
+                '/usr/bin/chromium'
+            ];
+            
+            let executablePath = isFirefox ? '/usr/bin/firefox' : null;
+            let detectedBrowser = isFirefox ? 'firefox' : 'chromium';
+
+            if (!isFirefox) {
+                for (const p of chromePaths) {
+                    if (fs.existsSync(p)) {
+                        executablePath = p;
+                        detectedBrowser = p.includes('chrome') ? 'google-chrome' : 'chromium';
+                        break;
+                    }
+                }
+            }
+            
+            this.log("info", `Launching browser: ${detectedBrowser} (Path: ${executablePath || 'bundled'})...`);
 
             const puppeteerConfig = {
-                product: browserType,
-                executablePath: isFirefox ? '/usr/bin/firefox' : '/usr/bin/chromium',
+                product: isFirefox ? 'firefox' : 'chromium',
+                executablePath: executablePath || undefined,
                 headless: config.IS_HEADLESS,
                 timeout: 90000, // Launch timeout
                 args: isFirefox ? [
