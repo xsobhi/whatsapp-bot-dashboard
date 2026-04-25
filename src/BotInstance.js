@@ -48,11 +48,14 @@ class BotInstance {
     async initializeClient() {
         if (this.isRestarting) return;
         try {
-            this.cleanupBrowserSession();
+            await this.cleanupBrowserSession();
             
             const settings = await this.getSettings();
             const browserType = settings.browser_type || config.BROWSER_TYPE || "chromium";
             const isFirefox = browserType === "firefox";
+            const dataPath = isFirefox ? path.join("bots_auth_firefox", this.id) : "bots_auth";
+            
+            if (isFirefox) process.env.MOZ_HEADLESS = '1';
             
             this.log("info", `Launching browser: ${browserType}...`);
 
@@ -60,18 +63,25 @@ class BotInstance {
                 product: browserType,
                 executablePath: isFirefox ? '/usr/bin/firefox' : '/usr/bin/chromium',
                 headless: config.IS_HEADLESS,
+                timeout: 90000, // Launch timeout
                 args: isFirefox ? [
-                    "--no-sandbox"
+                    "--no-sandbox",
+                    "--no-remote"
                 ] : [
                     "--no-sandbox",
                     "--disable-setuid-sandbox",
                     "--disable-dev-shm-usage",
+                    "--disable-gpu",
+                    "--disable-accelerated-2d-canvas",
                     "--no-first-run",
-                    "--no-zygote"
+                    "--no-zygote",
+                    "--disable-extensions",
+                    "--disable-component-extensions-with-background-pages",
+                    "--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints,PaintHolding,TranslateUI"
                 ],
             };
             this.client = new Client({
-                authStrategy: new LocalAuth({ clientId: this.id, dataPath: "bots_auth" }),
+                authStrategy: new LocalAuth({ clientId: this.id, dataPath: dataPath }),
                 puppeteer: {
                     ...puppeteerConfig,
                     protocolTimeout: 180000, // 180 seconds
@@ -139,14 +149,40 @@ class BotInstance {
 
     // --- Utilities ---
 
-    getSessionDir() { return path.join(process.cwd(), "bots_auth", `session-${this.id}`); }
+    async getSessionDir() { 
+        const settings = await this.getSettings();
+        const browserType = settings.browser_type || config.BROWSER_TYPE || "chromium";
+        const isFirefox = browserType === "firefox";
+        const dataPath = isFirefox ? path.join("bots_auth_firefox", this.id) : "bots_auth";
+        return path.join(process.cwd(), dataPath, `session-${this.id}`); 
+    }
     
-    cleanupBrowserSession() {
-        const sessionDir = this.getSessionDir();
+    async cleanupBrowserSession() {
+        const sessionDir = await this.getSessionDir();
+        if (!fs.existsSync(sessionDir)) return;
+
+        // Chromium locks
         for (const lockName of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) {
             const lockPath = path.join(sessionDir, lockName);
             try { if (fs.existsSync(lockPath)) fs.rmSync(lockPath, { force: true }); } catch (e) {}
         }
+
+        // Firefox locks (parent.lock is common on Linux, .parentlock on Windows)
+        const locks = ["parent.lock", "lock", ".parentlock"];
+        
+        const removeLocksRecursively = (dir) => {
+            const entries = fs.readdirSync(dir, { withFileTypes: true });
+            for (const entry of entries) {
+                const fullPath = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                    removeLocksRecursively(fullPath);
+                } else if (locks.includes(entry.name)) {
+                    try { fs.rmSync(fullPath, { force: true }); } catch (e) {}
+                }
+            }
+        };
+
+        try { removeLocksRecursively(sessionDir); } catch (e) {}
     }
 
     stopTasks() {
