@@ -132,6 +132,7 @@ function setupEvents(bot) {
     });
     
     bot.client.on("ready", () => {
+        if (bot.authTimeout) clearTimeout(bot.authTimeout);
         bot.log("success", "Ready!");
         bot.updateStatus("ready");
         bot.restartCount = 0; // Reset on successful ready

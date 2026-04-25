@@ -106,8 +106,21 @@ class BotInstance {
                     ...puppeteerConfig,
                     protocolTimeout: 180000, // 180 seconds
                 },
+                webVersionCache: {
+                    type: "remote",
+                    remotePath: "https://raw.githubusercontent.com/wppconnect-team/wa-version/main/html/2.3000.1018596694-alpha.html",
+                },
             });
             this.setupEvents();
+
+            // Safety timeout: If stuck in authenticated but not ready
+            this.authTimeout = setTimeout(() => {
+                if (this.status === "authenticated") {
+                    this.log("warn", "Stuck in authenticated state for too long. Restarting...");
+                    this.restartClient();
+                }
+            }, 120000); // 2 minutes
+
             this.client.initialize().catch(err => {
                 this.log("error", "Client Init Error: " + err.message);
                 this.restartClient();
@@ -123,6 +136,7 @@ class BotInstance {
         this.isRestarting = true;
         this.log("warn", "🔄 Restarting Client...");
         this.updateStatus("restarting");
+        if (this.authTimeout) clearTimeout(this.authTimeout);
         try { if (this.client) await this.client.destroy(); } catch (err) { this.log("error", "Destroy Error: " + err.message); }
         this.cleanupBrowserSession();
         this.client = null;
