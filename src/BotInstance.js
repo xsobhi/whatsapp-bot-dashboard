@@ -89,21 +89,21 @@ class BotInstance {
                     "--no-remote"
                 ] : [
                     "--no-sandbox",
-                    "--disable-setuid-sandbox",
-                    "--disable-dev-shm-usage",
-                    "--disable-gpu",
-                    "--disable-accelerated-2d-canvas",
-                    "--no-first-run",
-                    "--no-zygote",
-                    "--disable-extensions",
-                    "--disable-component-extensions-with-background-pages",
-                    "--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints,PaintHolding,TranslateUI",
-                    "--js-flags=\"--max-old-space-size=512\"",
-                    "--memory-pressure-thresholds=1",
-                    "--disable-canvas-aa",
-                    "--disable-2d-canvas-clip-aa",
-                    "--disable-gl-drawing-for-tests",
-                    "--disable-dev-shm-usage"
+                    // "--disable-setuid-sandbox",
+                    // "--disable-dev-shm-usage",
+                    // "--disable-gpu",
+                    // "--disable-accelerated-2d-canvas",
+                    // "--no-first-run",
+                    // "--no-zygote",
+                    // "--disable-extensions",
+                    // "--disable-component-extensions-with-background-pages",
+                    // "--disable-features=Translate,BackForwardCache,AcceptCHFrame,MediaRouter,OptimizationHints,PaintHolding,TranslateUI",
+                    // "--js-flags=\"--max-old-space-size=512\"",
+                    // "--memory-pressure-thresholds=1",
+                    // "--disable-canvas-aa",
+                    // "--disable-2d-canvas-clip-aa",
+                    // "--disable-gl-drawing-for-tests",
+                    // "--disable-dev-shm-usage"
                 ],
             };
             this.client = new Client({
