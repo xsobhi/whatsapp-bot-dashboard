@@ -54,11 +54,30 @@ async function processDailyMigration(bot) {
         const botDoc = await Bot.findOne({ platformId: bot.id });
         if (!botDoc) return;
 
-        const sourceNames = botDoc.files.source_groups.split('\n').filter(l => l.trim());
         const targetName = botDoc.files.target_group.split('\n')[0]?.trim(); // One line
+        if (!targetName) {
+            bot.log("warn", "Migration skipped: Target group not configured in editor.");
+            return;
+        }
+
+        // Get bot instances
+        const addingBot = await bot.getAddingBotInstance();
+        const readingBot = await bot.getReadingBotInstance();
+
+        // Load source groups for both bots
+        const sourceNamesSelf = botDoc.files.source_groups.split('\n').filter(l => l.trim());
+        let sourceNamesReading = [];
         
-        if (!targetName || sourceNames.length === 0) {
-            bot.log("warn", "Migration skipped: Source or Target groups not configured in editor.");
+        if (readingBot.id !== addingBot.id) {
+            const readingBotDoc = await Bot.findOne({ platformId: readingBot.id });
+            if (readingBotDoc && readingBotDoc.files && readingBotDoc.files.source_groups) {
+                sourceNamesReading = readingBotDoc.files.source_groups.split('\n').filter(l => l.trim());
+                bot.log("info", `Migration: Loaded ${sourceNamesReading.length} source groups for reading bot (${readingBot.name})`);
+            }
+        }
+
+        if (sourceNamesSelf.length === 0 && sourceNamesReading.length === 0) {
+            bot.log("warn", "Migration skipped: No source groups configured for either adding or reading bot.");
             return;
         }
 
@@ -104,10 +123,6 @@ async function processDailyMigration(bot) {
         const keywordDocs = await ExclusionKeyword.find({ botId: bot._mongoId });
         const excludedKeywords = new Set(keywordDocs.map(k => k.keyword.toLowerCase()));
 
-        // Get bot instances
-        const addingBot = await bot.getAddingBotInstance();
-        const readingBot = await bot.getReadingBotInstance();
-
         // Get chats from both bots to maximize reach
         const addingChats = await addingBot.getChatsSafe();
         const readingChats = (addingBot.id === readingBot.id) ? addingChats : await readingBot.getChatsSafe();
@@ -140,8 +155,8 @@ async function processDailyMigration(bot) {
         // Use maps to store source info: id -> { botName, groupName }
         let candidateSourceInfo = new Map();
 
-        for (const name of sourceNames) {
-            // Check self (adding bot)
+        // Get Candidates from Adding Bot source groups
+        for (const name of sourceNamesSelf) {
             let selfGroup = addingChats.find(c => c.isGroup && c.name === name);
             if (selfGroup) {
                 bot.log("info", `Migration: Source group "${name}" FOUND on adding bot (${addingBot.name})`);
@@ -166,9 +181,11 @@ async function processDailyMigration(bot) {
             } else {
                 bot.log("info", `Migration: Source group "${name}" not in adding bot's list.`);
             }
+        }
 
-            // Check separate reading bot if applicable
-            if (readingBot.id !== addingBot.id) {
+        // Get Candidates from Reading Bot source groups (searching separate reading bot if applicable)
+        if (readingBot.id !== addingBot.id) {
+            for (const name of sourceNamesReading) {
                 let otherGroup = readingChats.find(c => c.isGroup && c.name === name);
                 if (otherGroup) {
                     bot.log("info", `Migration: Source group "${name}" FOUND on reading bot (${readingBot.name})`);
