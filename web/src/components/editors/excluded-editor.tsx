@@ -16,11 +16,13 @@ import {
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ContactPickerDialog } from "@/components/pickers/contact-picker";
 import { EditorShell, EditorSkeleton, saveEditor, useEditorData } from "./editor-shell";
+import { useI18n } from "@/lib/i18n/provider";
 
 type Item = { _id?: string; number: string; name: string; date?: string };
 type Payload = { items: Item[] };
 
 export function ExcludedEditor({ slug }: { slug: string }) {
+  const { t } = useI18n();
   const { data, isLoading, mutate } = useEditorData<Payload>(slug);
   const [items, setItems] = useState<Item[]>([]);
   const [saved, setSaved] = useState<Item[]>([]);
@@ -89,21 +91,19 @@ export function ExcludedEditor({ slug }: { slug: string }) {
     <EditorShell onSave={onSave} busy={busy} dirty={dirty}>
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">
-            Numbers excluded from migration. Pick from contacts or type manually.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("ex_subtitle")}</p>
           <Button onClick={() => setPickerOpen(true)} size="sm">
             <ListPlusIcon data-icon="inline-start" />
-            Pick from contacts
+            {t("pk_pick_from_contacts")}
           </Button>
         </div>
 
         <div className="grid gap-2 md:grid-cols-[1fr_1fr_auto]">
-          <Input value={number} onChange={(e) => setNumber(e.target.value)} placeholder="Phone number" />
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Display name (optional)" />
+          <Input value={number} onChange={(e) => setNumber(e.target.value)} placeholder={t("ex_phone_placeholder")} />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("ex_name_placeholder")} />
           <Button onClick={add} variant="outline">
             <PlusIcon data-icon="inline-start" />
-            Add manually
+            {t("ed_add_manually")}
           </Button>
         </div>
 
@@ -112,23 +112,23 @@ export function ExcludedEditor({ slug }: { slug: string }) {
             <InputGroupAddon>
               <SearchIcon />
             </InputGroupAddon>
-            <InputGroupInput value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search excluded list…" />
+            <InputGroupInput value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t("ex_search_placeholder")} />
           </InputGroup>
         )}
 
         {filtered.length === 0 ? (
           <Empty>
             <EmptyHeader>
-              <EmptyTitle>Nothing here</EmptyTitle>
-              <EmptyDescription>Add numbers to exclude from migration.</EmptyDescription>
+              <EmptyTitle>{t("ex_nothing")}</EmptyTitle>
+              <EmptyDescription>{t("ex_nothing_desc")}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Number</TableHead>
-                <TableHead>Name</TableHead>
+                <TableHead>{t("number")}</TableHead>
+                <TableHead>{t("name")}</TableHead>
                 <TableHead className="w-16" />
               </TableRow>
             </TableHeader>
@@ -138,7 +138,7 @@ export function ExcludedEditor({ slug }: { slug: string }) {
                   <TableCell className="font-mono tabular-nums">{it.number}</TableCell>
                   <TableCell>{it.name}</TableCell>
                   <TableCell className="text-end">
-                    <Button onClick={() => remove(it.number)} variant="ghost" size="icon" aria-label="Remove">
+                    <Button onClick={() => remove(it.number)} variant="ghost" size="icon" aria-label={t("remove")}>
                       <XIcon />
                     </Button>
                   </TableCell>

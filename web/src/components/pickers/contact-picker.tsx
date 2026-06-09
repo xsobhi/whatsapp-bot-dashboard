@@ -17,11 +17,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetcher } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/provider";
 
 type Contact = { number: string; name: string };
 
-// Multi-select contacts from across all the bot's WhatsApp groups. Used by
-// the excluded-members editor "pick from contacts" dialog.
 export function ContactPickerDialog({
   open,
   onOpenChange,
@@ -33,6 +32,7 @@ export function ContactPickerDialog({
   alreadyExcluded?: string[];
   onConfirm: (contacts: Contact[]) => void;
 }) {
+  const { t } = useI18n();
   const { data, isLoading } = useSWR<{ contacts: Contact[] }>(open ? "/api/contacts" : null, fetcher);
   const [filter, setFilter] = useState("");
   const [chosen, setChosen] = useState<Map<string, Contact>>(new Map());
@@ -66,10 +66,8 @@ export function ContactPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Pick contacts to exclude</DialogTitle>
-          <DialogDescription>
-            Contacts come from every group this bot is in. Pick by name or number.
-          </DialogDescription>
+          <DialogTitle>{t("pk_contacts_title")}</DialogTitle>
+          <DialogDescription>{t("pk_contacts_desc")}</DialogDescription>
         </DialogHeader>
 
         <InputGroup>
@@ -79,7 +77,7 @@ export function ContactPickerDialog({
           <InputGroupInput
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Search name or number…"
+            placeholder={t("pk_contacts_search")}
             autoFocus
           />
         </InputGroup>
@@ -91,7 +89,7 @@ export function ContactPickerDialog({
             <ul className="divide-y">
               {filtered.length === 0 && (
                 <li className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  {data ? "No matches." : "Bot isn't connected yet."}
+                  {data ? t("pk_contacts_none") : t("pk_bot_not_connected")}
                 </li>
               )}
               {filtered.slice(0, 500).map((c) => {
@@ -109,14 +107,14 @@ export function ContactPickerDialog({
                         <span className="truncate text-sm font-medium">{c.name}</span>
                         <span className="font-mono text-xs text-muted-foreground">{c.number}</span>
                       </div>
-                      {isAlready && <span className="text-xs text-muted-foreground">already excluded</span>}
+                      {isAlready && <span className="text-xs text-muted-foreground">{t("pk_already_excluded")}</span>}
                     </label>
                   </li>
                 );
               })}
               {filtered.length > 500 && (
                 <li className="px-3 py-2 text-center text-xs text-muted-foreground">
-                  Showing 500 of {filtered.length} — refine your search to narrow down.
+                  {t("pk_showing_500")} {filtered.length} — {t("pk_refine_search")}
                 </li>
               )}
             </ul>
@@ -124,9 +122,9 @@ export function ContactPickerDialog({
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
           <Button onClick={confirm} disabled={chosen.size === 0}>
-            Add {chosen.size > 0 ? `(${chosen.size})` : ""}
+            {t("pk_add")} {chosen.size > 0 ? `(${chosen.size})` : ""}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -7,10 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { GroupPickerDialog } from "@/components/pickers/group-picker";
 import { EditorShell, EditorSkeleton, saveEditor, useEditorData } from "./editor-shell";
+import { useI18n } from "@/lib/i18n/provider";
 
 type Payload = { items: string[] };
 
 export function TextListEditor({ slug }: { slug: string }) {
+  const { t } = useI18n();
   const { data, isLoading, mutate } = useEditorData<Payload>(slug);
   const [items, setItems] = useState<string[]>([]);
   const [savedItems, setSavedItems] = useState<string[]>([]);
@@ -67,11 +69,11 @@ export function TextListEditor({ slug }: { slug: string }) {
     <div className="flex flex-wrap gap-2">
       <Button onClick={() => setPickerOpen(true)} variant="default" size="sm">
         <ListPlusIcon data-icon="inline-start" />
-        Pick from WhatsApp
+        {t("ed_pick_from_whatsapp")}
       </Button>
       <Button onClick={add} variant="outline" size="sm">
         <PlusIcon data-icon="inline-start" />
-        Add manually
+        {t("ed_add_manually")}
       </Button>
     </div>
   );
@@ -81,8 +83,8 @@ export function TextListEditor({ slug }: { slug: string }) {
       {items.length === 0 ? (
         <Empty>
           <EmptyHeader>
-            <EmptyTitle>No entries</EmptyTitle>
-            <EmptyDescription>Pick from the bot's WhatsApp groups, or add a row manually.</EmptyDescription>
+            <EmptyTitle>{t("ed_no_entries")}</EmptyTitle>
+            <EmptyDescription>{t("ed_no_entries_desc")}</EmptyDescription>
           </EmptyHeader>
           {Toolbar}
         </Empty>
@@ -94,9 +96,9 @@ export function TextListEditor({ slug }: { slug: string }) {
                 <Input
                   value={value}
                   onChange={(e) => update(i, e.target.value)}
-                  placeholder="Group name as it appears in WhatsApp"
+                  placeholder={t("ed_group_placeholder")}
                 />
-                <Button onClick={() => remove(i)} variant="ghost" size="icon" aria-label="Remove">
+                <Button onClick={() => remove(i)} variant="ghost" size="icon" aria-label={t("remove")}>
                   <XIcon />
                 </Button>
               </div>

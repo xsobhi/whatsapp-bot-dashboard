@@ -7,10 +7,12 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { GroupPickerDialog } from "@/components/pickers/group-picker";
 import { EditorShell, EditorSkeleton, saveEditor, useEditorData } from "./editor-shell";
+import { useI18n } from "@/lib/i18n/provider";
 
 type Payload = { value: string };
 
 export function SingleEditor({ slug }: { slug: string }) {
+  const { t } = useI18n();
   const { data, isLoading, mutate } = useEditorData<Payload>(slug);
   const [value, setValue] = useState("");
   const [saved, setSaved] = useState("");
@@ -42,25 +44,25 @@ export function SingleEditor({ slug }: { slug: string }) {
     <EditorShell onSave={onSave} busy={busy} dirty={dirty}>
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="single-input">Value</FieldLabel>
+          <FieldLabel htmlFor="single-input">{t("ed_value")}</FieldLabel>
           <div className="flex gap-2">
             <Input
               id="single-input"
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder="Exact name as it appears in WhatsApp"
+              placeholder={t("ed_value_placeholder")}
               className="flex-1"
             />
             {value && (
-              <Button variant="ghost" size="icon" onClick={() => setValue("")} aria-label="Clear">
+              <Button variant="ghost" size="icon" onClick={() => setValue("")} aria-label={t("ed_clear")}>
                 <XIcon />
               </Button>
             )}
           </div>
-          <FieldDescription>Only one value is stored. New input replaces the previous one.</FieldDescription>
-          <Button onClick={() => setPickerOpen(true)} variant="outline" size="sm" className="self-start">
+          <FieldDescription>{t("ed_value_help")}</FieldDescription>
+          <Button onClick={() => setPickerOpen(true)} variant="default" size="sm" className="self-start">
             <ListPlusIcon data-icon="inline-start" />
-            Pick from WhatsApp
+            {t("ed_pick_from_whatsapp")}
           </Button>
         </Field>
       </FieldGroup>

@@ -17,12 +17,10 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetcher } from "@/lib/api";
+import { useI18n } from "@/lib/i18n/provider";
 
 type Group = { id: string; name: string };
 
-// Multi-select WhatsApp groups by name. Used by the source-groups, refresh-
-// groups, and (target-group, single-select) editors. Calls /api/whatsapp-groups
-// which uses the active bot's live `getChats()`.
 export function GroupPickerDialog({
   open,
   onOpenChange,
@@ -36,6 +34,7 @@ export function GroupPickerDialog({
   onConfirm: (names: string[]) => void;
   multiple?: boolean;
 }) {
+  const { t } = useI18n();
   const { data, isLoading } = useSWR<Group[]>(open ? "/api/whatsapp-groups" : null, fetcher);
   const [filter, setFilter] = useState("");
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -69,9 +68,9 @@ export function GroupPickerDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Pick from WhatsApp groups</DialogTitle>
+          <DialogTitle>{t("pk_groups_title")}</DialogTitle>
           <DialogDescription>
-            {multiple ? "Select one or more groups. They'll be added to the list." : "Select one group."}
+            {multiple ? t("pk_groups_desc_multi") : t("pk_groups_desc_single")}
           </DialogDescription>
         </DialogHeader>
 
@@ -82,7 +81,7 @@ export function GroupPickerDialog({
           <InputGroupInput
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder="Filter groups…"
+            placeholder={t("pk_groups_filter")}
             autoFocus
           />
         </InputGroup>
@@ -94,7 +93,7 @@ export function GroupPickerDialog({
             <ul className="divide-y">
               {filtered.length === 0 && (
                 <li className="px-3 py-6 text-center text-sm text-muted-foreground">
-                  {data ? "No matching groups." : "Bot isn't connected yet."}
+                  {data ? t("pk_groups_none") : t("pk_bot_not_connected")}
                 </li>
               )}
               {filtered.map((g) => {
@@ -109,7 +108,7 @@ export function GroupPickerDialog({
                         onCheckedChange={() => toggle(g.name)}
                       />
                       <span className="flex-1 truncate text-sm">{g.name}</span>
-                      {isAlreadyIn && <span className="text-xs text-muted-foreground">already added</span>}
+                      {isAlreadyIn && <span className="text-xs text-muted-foreground">{t("pk_already_added")}</span>}
                     </label>
                   </li>
                 );
@@ -119,9 +118,9 @@ export function GroupPickerDialog({
         )}
 
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button variant="ghost" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
           <Button onClick={confirm} disabled={chosen.size === 0}>
-            Add {chosen.size > 0 ? `(${chosen.size})` : ""}
+            {t("pk_add")} {chosen.size > 0 ? `(${chosen.size})` : ""}
           </Button>
         </DialogFooter>
       </DialogContent>
