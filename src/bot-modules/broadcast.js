@@ -2,6 +2,7 @@ const cron = require("node-cron");
 const config = require("../config");
 const Bot = require("../models/Bot");
 const Schedule = require("../models/Schedule");
+const { normalizeScheduleEntries } = require("./schedule-utils");
 
 async function setupBroadcastCron(bot) {
     const settings = await bot.getSettings();
@@ -25,7 +26,7 @@ async function setupBroadcastCron(bot) {
         if (!botDoc) return;
 
         const schedules = await Schedule.find({ botId: bot._mongoId, enabled: true });
-        const scheduleEntries = bot.normalizeScheduleEntries(schedules, botDoc)
+        const scheduleEntries = normalizeScheduleEntries(schedules, botDoc)
             .filter(schedule => schedule.enabled && schedule.group && schedule.message && schedule.cron.length > 0);
 
         scheduleEntries.forEach((schedule) => {

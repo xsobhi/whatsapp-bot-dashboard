@@ -6,8 +6,8 @@ const MigrationStateSchema = new Schema({
     targetGroup: { type: String, default: "" },
     lastRun: { type: String }, // YYYY-MM-DD
     dailyCount: { type: Number, default: 0 },
-    processedIds: [String]
-});
+    processedIds: [String],
+}, { timestamps: true });
 
 MigrationStateSchema.index({ botId: 1, targetGroup: 1 }, { unique: true });
 

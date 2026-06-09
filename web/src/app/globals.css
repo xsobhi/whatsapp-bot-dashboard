@@ -1,0 +1,228 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* === Dark (canonical) — vivid teal/mint accent with multi-hue chart palette === */
+:root {
+  --background: oklch(0.14 0.012 252);
+  --foreground: oklch(0.965 0.005 80);
+
+  --card: oklch(0.185 0.014 252);
+  --card-foreground: oklch(0.965 0.005 80);
+
+  --popover: oklch(0.21 0.014 252);
+  --popover-foreground: oklch(0.965 0.005 80);
+
+  --primary: oklch(0.78 0.18 170);
+  --primary-foreground: oklch(0.16 0.04 170);
+
+  --secondary: oklch(0.24 0.014 252);
+  --secondary-foreground: oklch(0.965 0.005 80);
+
+  --muted: oklch(0.225 0.014 252);
+  --muted-foreground: oklch(0.65 0.018 240);
+
+  --accent: oklch(0.27 0.04 200);
+  --accent-foreground: oklch(0.965 0.005 80);
+
+  --destructive: oklch(0.66 0.22 25);
+
+  --border: oklch(1 0 0 / 0.1);
+  --input: oklch(1 0 0 / 0.07);
+  --ring: oklch(0.78 0.18 170 / 0.55);
+
+  /* Multi-hue chart palette — used in stat cards, badges, icons */
+  --chart-1: oklch(0.78 0.18 170);   /* mint */
+  --chart-2: oklch(0.72 0.18 240);   /* blue */
+  --chart-3: oklch(0.78 0.18 75);    /* amber */
+  --chart-4: oklch(0.7 0.2 320);     /* magenta */
+  --chart-5: oklch(0.72 0.18 28);    /* coral */
+
+  --radius: 0.65rem;
+
+  --sidebar: oklch(0.12 0.012 252);
+  --sidebar-foreground: oklch(0.965 0.005 80);
+  --sidebar-primary: oklch(0.78 0.18 170);
+  --sidebar-primary-foreground: oklch(0.16 0.04 170);
+  --sidebar-accent: oklch(0.21 0.018 252);
+  --sidebar-accent-foreground: oklch(0.965 0.005 80);
+  --sidebar-border: oklch(1 0 0 / 0.07);
+  --sidebar-ring: oklch(0.78 0.18 170 / 0.55);
+}
+
+/* === Light === */
+.light, :root.light {
+  --background: oklch(0.99 0.004 80);
+  --foreground: oklch(0.16 0.018 252);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.16 0.018 252);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.16 0.018 252);
+
+  --primary: oklch(0.5 0.16 170);
+  --primary-foreground: oklch(0.99 0.004 80);
+
+  --secondary: oklch(0.96 0.005 80);
+  --secondary-foreground: oklch(0.16 0.018 252);
+
+  --muted: oklch(0.96 0.005 80);
+  --muted-foreground: oklch(0.45 0.015 252);
+
+  --accent: oklch(0.94 0.025 170);
+  --accent-foreground: oklch(0.16 0.018 252);
+
+  --destructive: oklch(0.55 0.2 28);
+
+  --border: oklch(0 0 0 / 0.09);
+  --input: oklch(0 0 0 / 0.06);
+  --ring: oklch(0.5 0.16 170 / 0.4);
+
+  --chart-1: oklch(0.6 0.16 170);
+  --chart-2: oklch(0.6 0.17 240);
+  --chart-3: oklch(0.65 0.16 75);
+  --chart-4: oklch(0.6 0.18 320);
+  --chart-5: oklch(0.62 0.18 28);
+
+  --sidebar: oklch(0.975 0.006 80);
+  --sidebar-foreground: oklch(0.16 0.018 252);
+  --sidebar-primary: oklch(0.5 0.16 170);
+  --sidebar-primary-foreground: oklch(0.99 0.004 80);
+  --sidebar-accent: oklch(0.94 0.025 170);
+  --sidebar-accent-foreground: oklch(0.16 0.018 252);
+  --sidebar-border: oklch(0 0 0 / 0.07);
+  --sidebar-ring: oklch(0.5 0.16 170 / 0.4);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    outline-color: color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+  html {
+    /* Geist for Latin, Tajawal as Arabic fallback so Arabic strings inside an
+       English page (group names, messages, contact names) render correctly
+       instead of falling back to system Arial. */
+    font-family: var(--font-sans), var(--font-tajawal), ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  /* Arabic uses Tajawal for legibility */
+  html[dir="rtl"], html[lang="ar"] {
+    font-family: var(--font-tajawal), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  }
+  body {
+    @apply bg-background text-foreground;
+    background-image:
+      radial-gradient(circle at 0% 0%, color-mix(in oklch, var(--chart-2) 8%, transparent), transparent 40%),
+      radial-gradient(circle at 100% 0%, color-mix(in oklch, var(--chart-1) 8%, transparent), transparent 40%);
+    background-attachment: fixed;
+  }
+  .nums {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+}
+
+/* Pulse ring used by StatusDot for live indicators */
+@keyframes signal-ping {
+  0% { transform: scale(1); opacity: 0.55; }
+  80%, 100% { transform: scale(2.2); opacity: 0; }
+}
+.signal-pulse {
+  position: relative;
+}
+.signal-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: currentColor;
+  animation: signal-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+  z-index: -1;
+}
+
+/* Subtle page-in fade */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise-in {
+  animation: rise-in 0.35s ease-out both;
+}
+.rise-in-stagger > * {
+  animation: rise-in 0.35s ease-out both;
+}
+.rise-in-stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.rise-in-stagger > *:nth-child(2) { animation-delay: 0.05s; }
+.rise-in-stagger > *:nth-child(3) { animation-delay: 0.08s; }
+.rise-in-stagger > *:nth-child(4) { animation-delay: 0.11s; }
+.rise-in-stagger > *:nth-child(5) { animation-delay: 0.14s; }
+.rise-in-stagger > *:nth-child(6) { animation-delay: 0.17s; }
+
+/* Card tone classes — colored accent left border + faint bg tint */
+.tone-mint { --tone: var(--chart-1); }
+.tone-blue { --tone: var(--chart-2); }
+.tone-amber { --tone: var(--chart-3); }
+.tone-magenta { --tone: var(--chart-4); }
+.tone-coral { --tone: var(--chart-5); }
+
+/* Custom scrollbar */
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in oklch, var(--foreground) 10%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklch, var(--foreground) 22%, transparent);
+  background-clip: padding-box;
+  border: 2px solid transparent;
+}

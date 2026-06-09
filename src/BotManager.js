@@ -1,7 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const BotInstance = require('./BotInstance');
-const TelegramBotInstance = require('./TelegramBotInstance');
 const logger = require('./logger');
 const Bot = require('./models/Bot');
 const User = require('./models/User'); // Need User model for default admin check
@@ -21,9 +20,20 @@ class BotManager {
             // Check for Default Admin User
             let admin = await User.findOne({ username: 'admin' });
             if (!admin) {
-                const hashedPassword = await bcrypt.hash('admin', 10);
-                admin = await User.create({ username: 'admin', password: hashedPassword, role: 'admin' });
-                logger.info("Manager", "Created default admin user (admin/admin)");
+                const crypto = require('crypto');
+                const fs = require('fs');
+                const path = require('path');
+                const envPassword = process.env.ADMIN_PASSWORD;
+                const plain = envPassword || crypto.randomBytes(12).toString('base64url');
+                const hashedPassword = await bcrypt.hash(plain, 10);
+                admin = await User.create({ username: 'admin', password: hashedPassword, role: 'SUPER_ADMIN' });
+                if (envPassword) {
+                    logger.info("Manager", "Created admin user (password from ADMIN_PASSWORD env).");
+                } else {
+                    const credFile = path.join(process.cwd(), 'admin_password.txt');
+                    try { fs.writeFileSync(credFile, plain + '\n', { mode: 0o600 }); } catch (e) {}
+                    logger.warn("Manager", `Created admin user. Initial password: ${plain} (also saved to ${credFile}). Change it after first login.`);
+                }
             }
 
             const bots = await Bot.find({});
@@ -43,8 +53,8 @@ class BotManager {
                         await botData.save();
                     }
                     this.loadBot(botData);
-                    // Add small delay between bots to prevent resource spike (Chromium)
-                    await new Promise(r => setTimeout(r, 30000));
+                    // Light stagger to avoid simultaneous WhatsApp WS handshakes.
+                    await new Promise(r => setTimeout(r, 3000));
                 }
             }
         } catch (e) {
@@ -53,13 +63,18 @@ class BotManager {
     }
 
     getInstanceClass(platform = 'whatsapp') {
-        return platform === 'telegram' ? TelegramBotInstance : BotInstance;
+        if (platform === 'telegram') return null;
+        return BotInstance;
     }
 
     loadBot(botData) {
         const platform = botData.platform || 'whatsapp';
-        logger.info("Manager", `Loading ${platform} bot: ${botData.name} (${botData.platformId})`);
         const InstanceClass = this.getInstanceClass(platform);
+        if (!InstanceClass) {
+            logger.warn("Manager", `Skipping ${platform} bot ${botData.name} (${botData.platformId}): platform disabled`);
+            return;
+        }
+        logger.info("Manager", `Loading ${platform} bot: ${botData.name} (${botData.platformId})`);
         const bot = new InstanceClass(botData, this.io);
         bot.userId = botData.userId;
         this.bots.set(botData.platformId, bot);
@@ -148,15 +163,14 @@ class BotManager {
             await Bot.deleteOne({ _id: botDoc._id });
             logger.info("Manager", `Bot ${botId} deleted from DB.`);
             
-            // Optional: Clean up auth folder?
-            // Auth strategy 'LocalAuth' uses 'bots_auth/session-{clientId}'
             if ((botDoc.platform || 'whatsapp') === 'whatsapp') {
-                const authPath = path.join(process.cwd(), 'bots_auth', `session-${botId}`);
+                // Baileys auth dir
+                const authPath = path.join(process.cwd(), 'bots_auth_baileys', botId);
                 if (fs.existsSync(authPath)) {
                     try {
                         fs.rmSync(authPath, { recursive: true, force: true });
                         logger.info("Manager", `Removed auth folder: ${authPath}`);
-                    } catch(e) {
+                    } catch (e) {
                         logger.error("Manager", `Failed to remove auth folder: ${e.message}`);
                     }
                 }

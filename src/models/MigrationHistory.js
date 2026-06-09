@@ -6,8 +6,8 @@ const MigrationHistorySchema = new Schema({
     number: { type: String, required: true },
     name: { type: String },
     sourceGroup: { type: String },
-    timestamp: { type: Date, default: Date.now }
-});
+    timestamp: { type: Date, default: Date.now },
+}, { timestamps: true });
 
 // Index for performance and searching
 MigrationHistorySchema.index({ botId: 1, number: 1 });

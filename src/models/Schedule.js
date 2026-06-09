@@ -8,8 +8,8 @@ const ScheduleSchema = new Schema({
     message: { type: String, default: "" },
     groups: [String],
     cron: [String],
-    enabled: { type: Boolean, default: true }
-});
+    enabled: { type: Boolean, default: true },
+}, { timestamps: true });
 
 ScheduleSchema.index({ botId: 1, group: 1 });
 

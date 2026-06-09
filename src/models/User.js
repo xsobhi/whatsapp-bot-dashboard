@@ -7,7 +7,6 @@ const UserSchema = new Schema({
     role: { type: String, enum: ['user', 'admin', 'SUPER_ADMIN'], default: 'user' },
     maxBots: { type: Number, default: 3 },
     settings: { type: Object, default: {} },
-    createdAt: { type: Date, default: Date.now }
-});
+}, { timestamps: true });
 
 module.exports = mongoose.model('User', UserSchema);

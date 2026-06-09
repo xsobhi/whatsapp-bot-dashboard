@@ -39,6 +39,20 @@ module.exports = {
   // Backup Config
   BACKUP_NUMBER: settings.backup_number || "",
   BACKUP_SCHEDULE: settings.backup_schedule || "0 0 * * *",
+  BACKUP_LOCAL_DIR: settings.backup_local_dir || "backups",
+  BACKUP_LOCAL_RETENTION: settings.backup_local_retention ?? 10,
+
+  // Refresh service defaults
+  SMILESIM_BASE_URL: process.env.SMILESIM_BASE_URL || settings.smilesim_base_url || "https://rn.smilesim.net/",
+  REFRESH_COOLDOWN_MS: settings.refresh_cooldown_ms ?? 30000,
+
+  // Stability / health
+  MAX_RESTART_ATTEMPTS: settings.max_restart_attempts ?? 15,
+  HEARTBEAT_CRON: settings.heartbeat_cron || "*/5 * * * *",
+  SEND_MIN_INTERVAL_MS: settings.send_min_interval_ms ?? 1500,
+
+  // Alerting webhook (Slack/Discord/generic — generic JSON body sent).
+  ALERT_WEBHOOK_URL: process.env.ALERT_WEBHOOK_URL || settings.alert_webhook_url || "",
   
   // File Paths
   FILES: {

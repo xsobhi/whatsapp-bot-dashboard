@@ -1,8 +1,32 @@
+# Dependencies
 /node_modules
-/package-lock.json
+/web/node_modules
+/web/.next
 /.wwebjs_auth
 /.wwebjs_cache
 /.wwebjs*
+
+# Auth sessions + runtime artifacts (do NOT commit)
 /bots*
+/backups
+/logs
+/admin_password.txt
+
+# Lockfiles — keep root and web one each, ignore the rest
+/yarn.lock
+/web/yarn.lock
+/web/pnpm-lock.yaml
+
+# Build / cache
 core
 *.zipnginx_config.tmp
+.DS_Store
+.env
+.env.local
+.env.*.local
+
+# Editor / agent state
+.claude/
+.gemini/
+.vscode/
+.idea/
