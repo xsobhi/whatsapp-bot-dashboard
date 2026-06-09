@@ -24,16 +24,8 @@ module.exports = {
       autorestart: true,
       watch: false,
     },
-    {
-      name: "telegram-bot",
-      script: "apps/telegram/index.js",
-      cwd: "C:\\Users\\Administrator\\Desktop\\whatsapp-bot",
-      env: { NODE_ENV: "production", TELEGRAM_PORT: "3022" },
-      max_memory_restart: "512M",
-      merge_logs: true,
-      time: true,
-      autorestart: true,
-      watch: false,
-    },
+    // Telegram bot was split into its own repo:
+    //   github.com/xsobhi/telegram-bot — managed by its own ecosystem.config.js
+    //   under C:\Users\Administrator\Desktop\telegram-bot.
   ],
 };
