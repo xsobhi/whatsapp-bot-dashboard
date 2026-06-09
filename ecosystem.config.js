@@ -2,7 +2,8 @@ module.exports = {
   apps: [
     {
       name: "whatsapp-bot",
-      script: "index.js",
+      script: "node_modules/tsx/dist/cli.mjs",
+      args: "index.ts",
       cwd: "C:\\Users\\Administrator\\Desktop\\whatsapp-bot",
       env: { NODE_ENV: "production" },
       max_memory_restart: "1G",

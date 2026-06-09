@@ -20,6 +20,8 @@
 # Build / cache
 core
 *.zipnginx_config.tmp
+/dist
+.tsbuildinfo
 .DS_Store
 .env
 .env.local
