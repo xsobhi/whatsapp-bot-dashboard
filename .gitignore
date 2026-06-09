@@ -21,7 +21,9 @@
 core
 *.zipnginx_config.tmp
 /dist
+/dist-nest
 .tsbuildinfo
+.tsbuildinfo-nest
 .DS_Store
 .env
 .env.local

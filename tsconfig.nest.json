@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "outDir": "./dist-nest",
+    "rootDir": "./src/nest",
+    "incremental": true,
+    "tsBuildInfoFile": "./.tsbuildinfo-nest"
+  },
+  "include": ["src/nest/**/*"],
+  "exclude": ["node_modules", "dist", "dist-nest", "web", "apps", ".next"]
+}

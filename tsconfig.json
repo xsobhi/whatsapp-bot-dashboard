@@ -24,5 +24,5 @@
     "lib": ["ES2022"]
   },
   "include": ["src/**/*", "index.ts"],
-  "exclude": ["node_modules", "dist", "web", "apps", ".next"]
+  "exclude": ["node_modules", "dist", "dist-nest", "web", "apps", ".next", "src/nest"]
 }
