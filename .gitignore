@@ -34,3 +34,4 @@ core
 .gemini/
 .vscode/
 .idea/
+ecosystem.linux.config.cjs
